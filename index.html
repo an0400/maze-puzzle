@@ -1275,7 +1275,14 @@
 
   function finishMaze() {
     solvedThisMaze = true;
+    activePointerId = null;
+    currentStroke = null;
     stopTimer();
+    zoom = 1;
+    panMode = false;
+    viewport.scrollLeft = 0;
+    viewport.scrollTop = 0;
+    applyZoomAndMode();
     const takenText = formatKoreanTime(elapsedMs);
     timerHintEl.textContent = "완료 시간: " + takenText;
     const key = bestKey();
@@ -1297,7 +1304,8 @@
 
   function onPointerDown(e) {
     if (panMode || activePointerId !== null) return;
-    if (!hasStarted && !showAnswer && !solvedThisMaze) {
+    if (solvedThisMaze) return;
+    if (!hasStarted && !showAnswer) {
       e.preventDefault();
       timerHintEl.textContent = "먼저 위의 '▶ 시작' 버튼을 눌러 주세요!";
       return;
