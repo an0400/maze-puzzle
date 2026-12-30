@@ -576,13 +576,28 @@
   }
 
   .install-url {
-    background: #F5F1E8;
+    display: block;
+    background: #111827;
+    color: #FFFFFF;
     border-radius: 10px;
-    padding: 9px 11px;
-    font-size: 13px;
-    color: var(--ink);
+    padding: 12px 12px;
+    font-size: 14px;
+    font-weight: 700;
     word-break: break-all;
     text-align: center;
+    text-decoration: none;
+  }
+
+  .install-url:active {
+    opacity: 0.85;
+  }
+
+  .install-steps {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
 </style>
 </head>
@@ -671,14 +686,22 @@
     <div class="modal-body">
       <div class="install-guide">
         <div>
-          <strong>안드로이드 (Chrome)</strong>
-          오른쪽 위 <b>⋮</b> 메뉴 → <b>홈 화면에 추가</b> (또는 <b>앱 설치</b>)
+          <strong>안드로이드 (크롬)</strong>
+          <ol class="install-steps">
+            <li>아래 주소를 누른다.</li>
+            <li>오른쪽 위 <b>⋮</b> (또는 <b>⋯</b>) 메뉴를 누른다.</li>
+            <li><b>설치 및 바로가기 만들기</b> (또는 <b>홈 화면에 추가</b>)를 누른다.</li>
+          </ol>
         </div>
+        <a class="install-url" id="installUrlLink" href="https://an0400.github.io/maze-puzzle/">https://an0400.github.io/maze-puzzle/</a>
         <div>
           <strong>아이폰 (Safari)</strong>
-          아래 공유 버튼 → <b>홈 화면에 추가</b>
+          <ol class="install-steps">
+            <li>위 주소를 Safari에서 연다.</li>
+            <li>아래 공유 버튼을 누른다.</li>
+            <li><b>홈 화면에 추가</b>를 누른다.</li>
+          </ol>
         </div>
-        <div class="install-url">https://an0400.github.io/maze-puzzle/</div>
       </div>
     </div>
   </div>
@@ -1888,6 +1911,16 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   });
 }
+(function() {
+  const link = document.getElementById("installUrlLink");
+  if (!link) return;
+  const ua = navigator.userAgent || "";
+  const isAndroid = /Android/i.test(ua);
+  const isChrome = /Chrome/i.test(ua) && !/SamsungBrowser|EdgA|OPR|Whale|KAKAOTALK|NAVER|wv/i.test(ua);
+  if (isAndroid && !isChrome) {
+    link.href = "intent://an0400.github.io/maze-puzzle/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fan0400.github.io%2Fmaze-puzzle%2F;end";
+  }
+})();
 </script>
 </body>
 </html>
