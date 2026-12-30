@@ -537,6 +537,53 @@
       min-height: 50px;
     }
   }
+
+  .install-row {
+    display: flex;
+    justify-content: flex-start;
+  }
+
+  .btn-install {
+    border: 1.5px dashed #C7BFB2;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .btn-install:active {
+    background: #F2EDE3;
+    color: var(--ink);
+  }
+
+  .install-guide {
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .install-guide strong {
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .install-url {
+    background: #F5F1E8;
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 13px;
+    color: var(--ink);
+    word-break: break-all;
+    text-align: center;
+  }
 </style>
 </head>
 <body>
@@ -609,6 +656,32 @@
     <button class="btn" id="historyBtn" type="button">기록함</button>
     <button class="btn btn-primary" id="newBtn" type="button">새 미로</button>
   </div>
+
+  <div class="install-row" id="installRow">
+    <button class="btn-install" id="installBtn" type="button">＋ 바탕화면에 추가</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="installModal" role="dialog" aria-modal="true" aria-label="바탕화면에 추가">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h2>바탕화면에 추가</h2>
+      <button class="history-btn" id="installCloseBtn" type="button">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div class="install-guide">
+        <div>
+          <strong>안드로이드 (Chrome)</strong>
+          오른쪽 위 <b>⋮</b> 메뉴 → <b>홈 화면에 추가</b> (또는 <b>앱 설치</b>)
+        </div>
+        <div>
+          <strong>아이폰 (Safari)</strong>
+          아래 공유 버튼 → <b>홈 화면에 추가</b>
+        </div>
+        <div class="install-url">https://an0400.github.io/maze-puzzle/</div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="modal-backdrop" id="historyModal" role="dialog" aria-modal="true" aria-label="기록함">
@@ -651,6 +724,29 @@
   const clearBtn = document.getElementById("clearBtn");
   const answerBtn = document.getElementById("answerBtn");
   const newBtn = document.getElementById("newBtn");
+  const installRow = document.getElementById("installRow");
+  const installBtn = document.getElementById("installBtn");
+  const installModal = document.getElementById("installModal");
+  const installCloseBtn = document.getElementById("installCloseBtn");
+  let deferredInstallPrompt = null;
+
+  const isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches
+    || window.navigator.standalone === true;
+  if (isStandalone && installRow) {
+    installRow.style.display = "none";
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (installRow && !isStandalone) installRow.style.display = "flex";
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    if (installRow) installRow.style.display = "none";
+  });
+
   const historyBtn = document.getElementById("historyBtn");
   const historyModal = document.getElementById("historyModal");
   const historyTitleEl = document.getElementById("historyTitle");
@@ -1749,6 +1845,17 @@
   historyBtn.addEventListener("click", openHistory);
   historyCloseBtn.addEventListener("click", closeHistory);
   historyModal.addEventListener("click", (e) => { if (e.target === historyModal) closeHistory(); });
+  installBtn.addEventListener("click", async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try { await deferredInstallPrompt.userChoice; } catch {}
+      deferredInstallPrompt = null;
+    } else {
+      installModal.classList.add("open");
+    }
+  });
+  installCloseBtn.addEventListener("click", () => installModal.classList.remove("open"));
+  installModal.addEventListener("click", (e) => { if (e.target === installModal) installModal.classList.remove("open"); });
   modeDrawBtn.addEventListener("click", () => { panMode = false; applyZoomAndMode(); });
   modePanBtn.addEventListener("click", () => { if (zoom === 1) zoom = 1.6; panMode = true; applyZoomAndMode(); });
 
@@ -1774,6 +1881,13 @@
 
   loadNewMaze();
 })();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
