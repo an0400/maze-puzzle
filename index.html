@@ -3,12 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AnKang 미로 찾기</title>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="미로 찾기">
+<meta name="apple-mobile-web-app-title" content="AnKang 미로 찾기">
 <meta name="theme-color" content="#FAF7F0">
-<title>미로 찾기</title>
 <style>
   :root {
     --bg: #FAF7F0;
@@ -193,7 +192,7 @@
   .meta-line {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     font-size: 13px;
     color: var(--muted);
     padding: 0 4px;
@@ -364,7 +363,7 @@
 <body>
 <div class="app">
   <div class="header">
-    <h1>미로 찾기</h1>
+    <h1>AnKang 미로 찾기</h1>
     <div class="stats-row">
       <button class="timer-pill start-ready" id="timerDisplay" type="button">▶ 시작</button>
       <div class="score-pill">완료 <span id="doneCount">0</span>판</div>
@@ -398,7 +397,6 @@
     </div>
 
     <div class="meta-line">
-      <span class="shape-tag" id="shapeTag">LEVEL1 · 사각</span>
       <span id="guideText">화살표 ↓ 에서 출발해 ↓ 로 나가세요</span>
     </div>
 
@@ -449,7 +447,6 @@
   const timerDisplayEl = document.getElementById("timerDisplay");
   const timerHintEl = document.getElementById("timerHint");
   const bestTimeDisplayEl = document.getElementById("bestTimeDisplay");
-  const shapeTagEl = document.getElementById("shapeTag");
   const guideTextEl = document.getElementById("guideText");
   const celebrationEl = document.getElementById("celebration");
 
@@ -465,7 +462,8 @@
   const answerBtn = document.getElementById("answerBtn");
   const newBtn = document.getElementById("newBtn");
 
-  let completedCount = parseInt(localStorage.getItem("completed_count") || "0", 10) || 0;
+  function doneKey(level) { return "completed_count_lv" + level; }
+  function getDoneCount(level) { return parseInt(localStorage.getItem(doneKey(level)) || "0", 10) || 0; }
   let lv = parseInt(localStorage.getItem("maze_lv5") || "1", 10);
   if (![1, 2, 3, 4, 5].includes(lv)) lv = 1;
   let penColor = localStorage.getItem("pen_color") || "#2563EB";
@@ -919,18 +917,24 @@
     // Edge 5 (5→0): +300° (top-right) = (1,-1)
     const EDGE_DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
     const sc = centerOf(0, -radius), gc = centerOf(0, radius);
+    const sPts = cornersOf(0, -radius);
+    const sMid = { x: (sPts[4].x + sPts[5].x) / 2, y: (sPts[4].y + sPts[5].y) / 2 };
+    const sNx = -0.5, sNy = -sqrt3 / 2;
+    const gPts = cornersOf(0, radius);
+    const gMid = { x: (gPts[1].x + gPts[2].x) / 2, y: (gPts[1].y + gPts[2].y) / 2 };
+    const gNx = 0.5, gNy = sqrt3 / 2;
 
     return {
       shapeName: "벌집형",
-      guide: "위쪽 ↓ 에서 출발해 아래쪽 ↓ 로 나가세요",
+      guide: "위쪽 화살표에서 출발해 아래쪽 화살표로 나가세요",
       wallWidth: wallW,
       basePen: Math.max(4, Math.min(13, s * 0.48)),
       startPt: sc,
       goalPt: gc,
       hitR: Math.max(42, s * 1.9),
       drawWalls() {
-        drawArrow(sc.x, sc.y - s - 40, sc.x, sc.y - s - 6, 13);
-        drawArrow(gc.x, gc.y + s + 6, gc.x, gc.y + s + 40, 13);
+        drawArrow(sMid.x + sNx * 40, sMid.y + sNy * 40, sMid.x + sNx * 7, sMid.y + sNy * 7, 13);
+        drawArrow(gMid.x + gNx * 7, gMid.y + gNy * 7, gMid.x + gNx * 40, gMid.y + gNy * 40, 13);
         ctx.save();
         ctx.strokeStyle = "#111111"; ctx.lineWidth = wallW; ctx.lineCap = "round";
         ctx.beginPath();
@@ -957,9 +961,9 @@
         ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
         ctx.lineWidth = Math.max(4.5, s * 0.56);
         ctx.lineCap = "round"; ctx.lineJoin = "round";
-        ctx.beginPath(); ctx.moveTo(sc.x, sc.y - s - 4);
+        ctx.beginPath(); ctx.moveTo(sMid.x + sNx * 4, sMid.y + sNy * 4);
         for (const id of path) { const [q, r] = cells[id]; const p = centerOf(q, r); ctx.lineTo(p.x, p.y); }
-        ctx.lineTo(gc.x, gc.y + s + 4);
+        ctx.lineTo(gMid.x + gNx * 4, gMid.y + gNy * 4);
         ctx.stroke();
         ctx.restore();
       }
@@ -1143,12 +1147,11 @@
   }
 
   function updateUI() {
-    doneCountEl.textContent = String(completedCount);
+    doneCountEl.textContent = String(getDoneCount(lv));
     levelBtns.forEach(b => b.classList.toggle("active", parseInt(b.dataset.lv, 10) === lv));
     swatches.forEach(s => s.classList.toggle("active", s.dataset.color === penColor));
     widthBtns.forEach(b => b.classList.toggle("active", Math.abs(parseFloat(b.dataset.width) - widthScale) < 0.05));
     if (maze) {
-      shapeTagEl.textContent = "LEVEL" + lv + " · " + maze.shapeName;
       guideTextEl.textContent = maze.guide;
     }
   }
@@ -1293,8 +1296,8 @@
       isNewBest = true;
     }
     updateBestUI();
-    completedCount += 1;
-    localStorage.setItem("completed_count", String(completedCount));
+    const nextDone = getDoneCount(lv) + 1;
+    localStorage.setItem(doneKey(lv), String(nextDone));
     updateUI();
     celebrationEl.textContent = isNewBest
       ? "🎉 도착했어요! " + takenText + " 걸렸어요 (최고 기록!)"
