@@ -492,6 +492,7 @@
   let startTimeMs = null;
   let elapsedMs = 0;
   let timerInterval = null;
+  let hasStarted = false;
 
   // Helpers
   function randInt(n) { return Math.floor(Math.random() * n); }
@@ -1177,6 +1178,7 @@
 
   function startTimer() {
     if (startTimeMs !== null || solvedThisMaze || showAnswer) return;
+    hasStarted = true;
     startTimeMs = performance.now();
     timerDisplayEl.classList.remove("start-ready");
     timerDisplayEl.textContent = "00:00";
@@ -1203,6 +1205,7 @@
   function resetTimer() {
     stopTimer();
     elapsedMs = 0;
+    hasStarted = false;
     timerDisplayEl.classList.add("start-ready");
     timerDisplayEl.textContent = "▶ 시작";
     timerHintEl.textContent = "위의 '시작' 버튼을 누르면 시간이 재져요";
@@ -1301,6 +1304,11 @@
 
   function onPointerDown(e) {
     if (panMode || activePointerId !== null) return;
+    if (!hasStarted && !showAnswer && !solvedThisMaze) {
+      e.preventDefault();
+      timerHintEl.textContent = "먼저 위의 '▶ 시작' 버튼을 눌러 주세요!";
+      return;
+    }
     activePointerId = e.pointerId;
     canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
