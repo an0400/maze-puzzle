@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="미로 찾기">
+<meta name="theme-color" content="#FAF7F0">
+<title>미로 찾기</title>
+<style>
+  :root {
+    --bg: #FAF7F0;
+    --surface: #FFFFFF;
+    --ink: #24303C;
+    --muted: #5C6B7A;
+    --line: #E2DACB;
+    --start: #23965B;
+    --accent: #2563EB;
+    --accent-soft: #E8F0FE;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif;
+    min-height: 100%;
+    overscroll-behavior: none;
+  }
+
+  .app {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 12px 12px calc(26px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 2px 0;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: Jua, Pretendard, sans-serif;
+    font-size: 26px;
+    font-weight: 400;
+    color: var(--ink);
+    line-height: 1.15;
+  }
+
+  .stats-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .timer-pill {
+    background: var(--accent-soft);
+    border: 1.5px solid #C5D9FB;
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #1E40AF;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .score-pill {
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .score-pill span {
+    color: var(--start);
+  }
+
+  .level-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+    background: #EFEADF;
+    padding: 5px;
+    border-radius: 13px;
+  }
+
+  .level-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    min-height: 44px;
+    border-radius: 9px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.15;
+    padding: 2px;
+  }
+
+  .level-btn small {
+    font-size: 10px;
+    font-weight: 600;
+    opacity: 0.78;
+    margin-top: 1px;
+  }
+
+  .level-btn.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 2px 6px rgba(36, 48, 60, 0.10);
+  }
+
+  .board-card {
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    padding: 9px 8px 12px;
+    box-shadow: 0 6px 20px rgba(36, 48, 60, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .zoom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 0 2px;
+  }
+
+  .mini-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .mini-btn {
+    border: 1.5px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 35px;
+    padding: 0 10px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .mini-btn.active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #FFFFFF;
+  }
+
+  .meta-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 0 4px;
+  }
+
+  .shape-tag {
+    background: #111827;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    letter-spacing: 0.02em;
+  }
+
+  .canvas-viewport {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #FFFFFF;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    border: 1px solid #EFEADF;
+  }
+
+  .canvas-viewport.pannable {
+    overflow: auto;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .canvas-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-origin: top left;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .canvas-viewport.pannable canvas {
+    pointer-events: none;
+  }
+
+  .celebration {
+    display: none;
+    background: #E8F8EF;
+    border: 1.5px solid #9ADBB8;
+    color: #165B38;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 15px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .celebration.show {
+    display: block;
+  }
+
+  .best-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 0 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .best-line strong {
+    color: var(--ink);
+  }
+
+  .tools-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+    flex-wrap: wrap;
+  }
+
+  .swatches {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .swatch {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 3px solid transparent;
+    padding: 3px;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .swatch.active {
+    border-color: var(--ink);
+  }
+
+  .swatch-dot {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .btn {
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    min-height: 50px;
+    border-radius: 13px;
+    cursor: pointer;
+  }
+
+  .btn:active {
+    background: #F2EDE3;
+  }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .btn-answer.active {
+    background: #FEF3C7;
+    border-color: #F59E0B;
+    color: #92400E;
+  }
+
+  .btn-primary {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #FFFFFF;
+  }
+
+  @media (min-width: 720px) {
+    .controls {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>미로 찾기</h1>
+    <div class="stats-row">
+      <div class="timer-pill" id="timerDisplay">00:00</div>
+      <div class="score-pill">완료 <span id="doneCount">0</span>판</div>
+    </div>
+  </div>
+
+  <div class="level-row" role="tablist" aria-label="레벨 선택">
+    <button class="level-btn active" data-lv="1" type="button">레벨 1<small>아주 쉬움</small></button>
+    <button class="level-btn" data-lv="2" type="button">레벨 2<small>쉬움</small></button>
+    <button class="level-btn" data-lv="3" type="button">레벨 3<small>보통</small></button>
+    <button class="level-btn" data-lv="4" type="button">레벨 4<small>어려움</small></button>
+    <button class="level-btn" data-lv="5" type="button">레벨 5<small>도전</small></button>
+  </div>
+
+  <div class="board-card">
+    <div class="zoom-row">
+      <div class="mini-group">
+        <button class="mini-btn active" id="modeDrawBtn" type="button">그리기</button>
+        <button class="mini-btn" id="modePanBtn" type="button">화면 이동</button>
+      </div>
+      <div class="mini-group">
+        <button class="mini-btn active" data-zoom="1" type="button">1배</button>
+        <button class="mini-btn" data-zoom="1.6" type="button">크게</button>
+        <button class="mini-btn" data-zoom="2.2" type="button">아주 크게</button>
+      </div>
+    </div>
+
+    <div class="meta-line">
+      <span class="shape-tag" id="shapeTag">LEVEL1 · 사각</span>
+      <span id="guideText">화살표 ↓ 에서 출발해 ↓ 로 나가세요</span>
+    </div>
+
+    <div class="canvas-viewport" id="viewport">
+      <div class="canvas-stage" id="stage">
+        <canvas id="mazeCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="celebration" id="celebration"></div>
+
+    <div class="best-line">
+      <span id="timerHint">선을 긋기 시작하면 시간이 재져요</span>
+      <span>이 레벨 최고 <strong id="bestTimeDisplay">-</strong></span>
+    </div>
+
+    <div class="tools-row">
+      <div class="swatches" role="group" aria-label="펜 색깔">
+        <button class="swatch active" data-color="#2563EB" type="button" aria-label="파랑"><span class="swatch-dot" style="background:#2563EB"></span></button>
+        <button class="swatch" data-color="#DC2626" type="button" aria-label="빨강"><span class="swatch-dot" style="background:#DC2626"></span></button>
+        <button class="swatch" data-color="#16A34A" type="button" aria-label="초록"><span class="swatch-dot" style="background:#16A34A"></span></button>
+        <button class="swatch" data-color="#9333EA" type="button" aria-label="보라"><span class="swatch-dot" style="background:#9333EA"></span></button>
+      </div>
+      <div class="mini-group" role="group" aria-label="펜 굵기">
+        <button class="mini-btn" data-width="0.65" type="button">가늘게</button>
+        <button class="mini-btn active" data-width="1" type="button">보통</button>
+        <button class="mini-btn" data-width="1.45" type="button">굵게</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="undoBtn" type="button" disabled>되돌리기</button>
+    <button class="btn" id="clearBtn" type="button">다 지우기</button>
+    <button class="btn btn-answer" id="answerBtn" type="button">정답 보기</button>
+    <button class="btn btn-primary" id="newBtn" type="button">새 미로</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const CANVAS_PX = 1000;
+  const SQ_DIRS = [[-1,0,0,2],[0,1,1,3],[1,0,2,0],[0,-1,3,1]];
+
+  const viewport = document.getElementById("viewport");
+  const stage = document.getElementById("stage");
+  const canvas = document.getElementById("mazeCanvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width = CANVAS_PX;
+  canvas.height = CANVAS_PX;
+
+  const doneCountEl = document.getElementById("doneCount");
+  const timerDisplayEl = document.getElementById("timerDisplay");
+  const timerHintEl = document.getElementById("timerHint");
+  const bestTimeDisplayEl = document.getElementById("bestTimeDisplay");
+  const shapeTagEl = document.getElementById("shapeTag");
+  const guideTextEl = document.getElementById("guideText");
+  const celebrationEl = document.getElementById("celebration");
+
+  const levelBtns = Array.from(document.querySelectorAll(".level-btn"));
+  const modeDrawBtn = document.getElementById("modeDrawBtn");
+  const modePanBtn = document.getElementById("modePanBtn");
+  const zoomBtns = Array.from(document.querySelectorAll("[data-zoom]"));
+  const swatches = Array.from(document.querySelectorAll(".swatch"));
+  const widthBtns = Array.from(document.querySelectorAll("[data-width]"));
+
+  const undoBtn = document.getElementById("undoBtn");
+  const clearBtn = document.getElementById("clearBtn");
+  const answerBtn = document.getElementById("answerBtn");
+  const newBtn = document.getElementById("newBtn");
+
+  let completedCount = parseInt(localStorage.getItem("completed_count") || "0", 10) || 0;
+  let lv = parseInt(localStorage.getItem("maze_lv5") || "1", 10);
+  if (![1, 2, 3, 4, 5].includes(lv)) lv = 1;
+  let penColor = localStorage.getItem("pen_color") || "#2563EB";
+  let widthScale = parseFloat(localStorage.getItem("pen_wscale") || "1") || 1;
+  let zoom = 1;
+  let panMode = false;
+
+  let maze = null; // { shapeName, guide, wallWidth, basePen, drawWalls(), drawSol(), startPt, goalPt, hitR, solution }
+  let lastShapeIdx = -1;
+  let strokes = [];
+  let currentStroke = null;
+  let showAnswer = false;
+  let solvedThisMaze = false;
+  let touchedStart = false;
+  let activePointerId = null;
+
+  let startTimeMs = null;
+  let elapsedMs = 0;
+  let timerInterval = null;
+
+  // Helpers
+  function randInt(n) { return Math.floor(Math.random() * n); }
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  function drawArrow(x1, y1, x2, y2, headLen) {
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    ctx.save();
+    ctx.strokeStyle = "#111111";
+    ctx.fillStyle = "#111111";
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headLen * Math.cos(ang - 0.5), y2 - headLen * Math.sin(ang - 0.5));
+    ctx.lineTo(x2 - headLen * Math.cos(ang + 0.5), y2 - headLen * Math.sin(ang + 0.5));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Generic graph DFS + BFS solver
+  function buildGraphMaze(nodeCount, getNeighbors, startIdx, goalIdx) {
+    const adj = Array.from({ length: nodeCount }, () => []);
+    const vis = new Uint8Array(nodeCount);
+    vis[startIdx] = 1;
+    const stack = [startIdx];
+    while (stack.length) {
+      const u = stack[stack.length - 1];
+      const nbs = getNeighbors(u).filter(v => !vis[v]);
+      if (nbs.length) {
+        const v = nbs[randInt(nbs.length)];
+        adj[u].push(v);
+        adj[v].push(u);
+        vis[v] = 1;
+        stack.push(v);
+      } else {
+        stack.pop();
+      }
+    }
+    // BFS shortest path
+    const prev = new Int32Array(nodeCount).fill(-1);
+    const seen = new Uint8Array(nodeCount);
+    const q = [startIdx];
+    seen[startIdx] = 1;
+    let head = 0;
+    while (head < q.length) {
+      const u = q[head++];
+      if (u === goalIdx) break;
+      for (const v of adj[u]) {
+        if (!seen[v]) { seen[v] = 1; prev[v] = u; q.push(v); }
+      }
+    }
+    const path = [];
+    let cur = goalIdx;
+    while (cur !== -1) { path.push(cur); cur = prev[cur]; }
+    path.reverse();
+    const open = new Set();
+    for (let u = 0; u < nodeCount; u++) {
+      for (const v of adj[u]) {
+        const a = Math.min(u, v), b = Math.max(u, v);
+        open.add(a + ":" + b);
+      }
+    }
+    return { open, path };
+  }
+
+  // 1) SQUARE (Book style: top ↓ to bottom ↓)
+  function makeSquare(n, wallW) {
+    const walls = Array.from({ length: n }, () => Array.from({ length: n }, () => [1,1,1,1]));
+    const vis = Array.from({ length: n }, () => Array(n).fill(false));
+    const mid = Math.floor(n / 2);
+    const stack = [[0, mid]];
+    vis[0][mid] = true;
+    while (stack.length) {
+      const [r, c] = stack[stack.length - 1];
+      const nbs = [];
+      for (const [dr, dc, wc, wn] of SQ_DIRS) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < n && nc >= 0 && nc < n && !vis[nr][nc]) nbs.push([nr, nc, wc, wn]);
+      }
+      if (nbs.length) {
+        const [nr, nc, wc, wn] = nbs[randInt(nbs.length)];
+        walls[r][c][wc] = 0; walls[nr][nc][wn] = 0;
+        vis[nr][nc] = true; stack.push([nr, nc]);
+      } else stack.pop();
+    }
+    walls[0][mid][0] = 0;
+    walls[n - 1][mid][2] = 0;
+
+    // Solve
+    const q = [[[0, mid], [[0, mid]]]];
+    const seen = new Set(["0," + mid]);
+    let sol = [];
+    while (q.length) {
+      const [[r, c], p] = q.shift();
+      if (r === n - 1 && c === mid) { sol = p; break; }
+      for (const [dr, dc, wc] of SQ_DIRS) {
+        if (!walls[r][c][wc]) {
+          const nr = r + dr, nc = c + dc, k = nr + "," + nc;
+          if (nr >= 0 && nr < n && nc >= 0 && nc < n && !seen.has(k)) {
+            seen.add(k); q.push([[nr, nc], p.concat([[nr, nc]])]);
+          }
+        }
+      }
+    }
+
+    const pad = 64;
+    const size = CANVAS_PX - pad * 2;
+    const cell = size / n;
+    const sx = pad + mid * cell + cell / 2;
+    const sy = pad;
+    const gx = sx;
+    const gy = pad + size;
+
+    return {
+      shapeName: "사각형",
+      guide: "위쪽 ↓ 에서 출발해 아래쪽 ↓ 로 나가세요",
+      wallWidth: wallW,
+      basePen: Math.max(4.5, Math.min(14, cell * 0.24)),
+      startPt: { x: sx, y: sy + cell * 0.5 },
+      goalPt: { x: gx, y: gy - cell * 0.5 },
+      hitR: Math.max(42, cell * 1.4),
+      drawWalls() {
+        drawArrow(sx, sy - 44, sx, sy - 10, 14);
+        drawArrow(gx, gy + 10, gx, gy + 44, 14);
+        ctx.save();
+        ctx.strokeStyle = "#111111"; ctx.lineWidth = wallW; ctx.lineCap = "round";
+        ctx.beginPath();
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            const x1 = pad + c * cell, y1 = pad + r * cell;
+            const x2 = x1 + cell, y2 = y1 + cell;
+            if (walls[r][c][0]) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y1); }
+            if (walls[r][c][1]) { ctx.moveTo(x2, y1); ctx.lineTo(x2, y2); }
+            if (walls[r][c][2]) { ctx.moveTo(x1, y2); ctx.lineTo(x2, y2); }
+            if (walls[r][c][3]) { ctx.moveTo(x1, y1); ctx.lineTo(x1, y2); }
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      },
+      drawSol() {
+        ctx.save();
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.lineWidth = Math.max(5, cell * 0.34);
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 8);
+        for (const [r, c] of sol) ctx.lineTo(pad + c * cell + cell / 2, pad + r * cell + cell / 2);
+        ctx.lineTo(gx, gy + 8);
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+  }
+
+  // 2) DELTA RECTANGLE (Book style zigzag 60°: top ↓ to bottom ↓)
+  function makeDeltaRect(rows, cols, wallW) {
+    const walls = Array.from({ length: rows }, () => Array.from({ length: cols }, () => [1,1,1]));
+    const vis = Array.from({ length: rows }, () => Array(cols).fill(false));
+    function nbsOf(r, c) {
+      const up = (r + c) % 2 === 0;
+      const list = [];
+      if (c + 1 < cols) list.push([r, c + 1, 0, 2]);
+      if (c - 1 >= 0)   list.push([r, c - 1, 2, 0]);
+      if (up && r + 1 < rows) list.push([r + 1, c, 1, 1]);
+      if (!up && r - 1 >= 0)  list.push([r - 1, c, 1, 1]);
+      return list;
+    }
+    let sc = Math.floor(cols / 2); if (sc % 2 === 0) sc += 1;
+    let gc = Math.floor(cols / 2); if ((rows - 1 + gc) % 2 !== 0) gc += 1;
+    const stack = [[0, sc]]; vis[0][sc] = true;
+    while (stack.length) {
+      const [r, c] = stack[stack.length - 1];
+      const cands = nbsOf(r, c).filter(([nr, nc]) => !vis[nr][nc]);
+      if (cands.length) {
+        const [nr, nc, wc, wn] = cands[randInt(cands.length)];
+        walls[r][c][wc] = 0; walls[nr][nc][wn] = 0;
+        vis[nr][nc] = true; stack.push([nr, nc]);
+      } else stack.pop();
+    }
+    walls[0][sc][1] = 0; walls[rows - 1][gc][1] = 0;
+
+    const q = [[[0, sc], [[0, sc]]]];
+    const seen = new Set(["0," + sc]);
+    let sol = [];
+    while (q.length) {
+      const [[r, c], p] = q.shift();
+      if (r === rows - 1 && c === gc) { sol = p; break; }
+      for (const [nr, nc, wc] of nbsOf(r, c)) {
+        if (!walls[r][c][wc]) {
+          const k = nr + "," + nc;
+          if (!seen.has(k)) { seen.add(k); q.push([[nr, nc], p.concat([[nr, nc]])]); }
+        }
+      }
+    }
+
+    const padX = 46, padY = 66;
+    const sqrt3 = Math.sqrt(3);
+    const hw = Math.min((CANVAS_PX - padX * 2) / (cols + 1), (CANVAS_PX - padY * 2) / (rows * sqrt3));
+    const th = hw * sqrt3;
+    const ox = (CANVAS_PX - (cols + 1) * hw) / 2;
+    const oy = (CANVAS_PX - rows * th) / 2;
+    const ctr = (r, c) => ({ x: ox + (c + 1) * hw, y: oy + r * th + ((r + c) % 2 === 0 ? th * 0.63 : th * 0.37) });
+    const sx = ox + (sc + 1) * hw, gx = ox + (gc + 1) * hw;
+
+    return {
+      shapeName: "사선형",
+      guide: "위쪽 ↓ 에서 출발해 아래쪽 ↓ 로 나가세요",
+      wallWidth: wallW,
+      basePen: Math.max(4, Math.min(13, hw * 0.36)),
+      startPt: ctr(0, sc),
+      goalPt: ctr(rows - 1, gc),
+      hitR: Math.max(42, hw * 2.4),
+      drawWalls() {
+        drawArrow(sx, oy - 44, sx, oy - 10, 14);
+        drawArrow(gx, oy + rows * th + 10, gx, oy + rows * th + 44, 14);
+        ctx.save();
+        ctx.strokeStyle = "#111111"; ctx.lineWidth = wallW; ctx.lineCap = "round";
+        ctx.beginPath();
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const up = (r + c) % 2 === 0;
+            const xL = ox + c * hw, xM = ox + (c + 1) * hw, xR = ox + (c + 2) * hw;
+            const yT = oy + r * th, yB = oy + (r + 1) * th;
+            const w = walls[r][c];
+            if (up) {
+              if (w[0]) { ctx.moveTo(xM, yT); ctx.lineTo(xR, yB); }
+              if (w[1]) { ctx.moveTo(xL, yB); ctx.lineTo(xR, yB); }
+              if (w[2]) { ctx.moveTo(xL, yB); ctx.lineTo(xM, yT); }
+            } else {
+              if (w[0]) { ctx.moveTo(xR, yT); ctx.lineTo(xM, yB); }
+              if (w[1]) { ctx.moveTo(xL, yT); ctx.lineTo(xR, yT); }
+              if (w[2]) { ctx.moveTo(xL, yT); ctx.lineTo(xM, yB); }
+            }
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      },
+      drawSol() {
+        ctx.save();
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.lineWidth = Math.max(4.5, hw * 0.44);
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(sx, oy - 6);
+        for (const [r, c] of sol) { const p = ctr(r, c); ctx.lineTo(p.x, p.y); }
+        ctx.lineTo(gx, oy + rows * th + 6);
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+  }
+
+  // 3) BIG TRIANGLE (▲ book style: left → to right →)
+  function makeTriangleShape(rows, wallW) {
+    // Row r has 2*r + 1 triangles (c = 0..2*r); even c = UP, odd c = DOWN
+    const idMap = new Map();
+    const cells = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c <= 2 * r; c++) {
+        idMap.set(r + "," + c, cells.length);
+        cells.push([r, c]);
+      }
+    }
+    const startR = Math.floor(rows * 0.62);
+    const goalR = startR;
+    const startIdx = idMap.get(startR + ",0");
+    const goalIdx = idMap.get(goalR + "," + (2 * goalR));
+
+    function getNbs(idx) {
+      const [r, c] = cells[idx];
+      const up = c % 2 === 0;
+      const out = [];
+      if (c > 0) out.push(idMap.get(r + "," + (c - 1)));
+      if (c < 2 * r) out.push(idMap.get(r + "," + (c + 1)));
+      if (up && r + 1 < rows) out.push(idMap.get((r + 1) + "," + (c + 1)));
+      if (!up && r > 0) out.push(idMap.get((r - 1) + "," + (c - 1)));
+      return out;
+    }
+
+    const { open, path } = buildGraphMaze(cells.length, getNbs, startIdx, goalIdx);
+    const isOpen = (a, b) => a !== undefined && b !== undefined && open.has(Math.min(a,b) + ":" + Math.max(a,b));
+
+    const padX = 56, padY = 64;
+    const sqrt3 = Math.sqrt(3);
+    const side = Math.min((CANVAS_PX - padX * 2) / rows, (CANVAS_PX - padY * 2) / (rows * sqrt3 / 2));
+    const hw = side / 2;
+    const th = side * sqrt3 / 2;
+    const topX = CANVAS_PX / 2;
+    const oy = (CANVAS_PX - rows * th) / 2;
+
+    function verts(r, c) {
+      const up = c % 2 === 0;
+      const rowLeft = topX - (r + 1) * hw;
+      if (up) {
+        const xM = rowLeft + (c + 1) * hw;
+        const xL = xM - hw, xR = xM + hw;
+        return [{ x: xM, y: oy + r * th }, { x: xL, y: oy + (r + 1) * th }, { x: xR, y: oy + (r + 1) * th }];
+      } else {
+        const xM = rowLeft + (c + 1) * hw;
+        const xL = xM - hw, xR = xM + hw;
+        return [{ x: xL, y: oy + r * th }, { x: xR, y: oy + r * th }, { x: xM, y: oy + (r + 1) * th }];
+      }
+    }
+    const ctr = (idx) => {
+      const [r, c] = cells[idx];
+      const v = verts(r, c);
+      return { x: (v[0].x + v[1].x + v[2].x) / 3, y: (v[0].y + v[1].y + v[2].y) / 3 };
+    };
+    const sv = verts(startR, 0), gv = verts(goalR, 2 * goalR);
+    const sMid = { x: (sv[0].x + sv[1].x) / 2, y: (sv[0].y + sv[1].y) / 2 };
+    const gMid = { x: (gv[0].x + gv[2].x) / 2, y: (gv[0].y + gv[2].y) / 2 };
+
+    return {
+      shapeName: "삼각형",
+      guide: "왼쪽 → 에서 출발해 오른쪽 → 로 나가세요",
+      wallWidth: wallW,
+      basePen: Math.max(4, Math.min(13, hw * 0.36)),
+      startPt: ctr(startIdx),
+      goalPt: ctr(goalIdx),
+      hitR: Math.max(42, hw * 2.4),
+      drawWalls() {
+        drawArrow(sMid.x - 44, sMid.y, sMid.x - 10, sMid.y, 14);
+        drawArrow(gMid.x + 10, gMid.y, gMid.x + 44, gMid.y, 14);
+        ctx.save();
+        ctx.strokeStyle = "#111111"; ctx.lineWidth = wallW; ctx.lineCap = "round";
+        ctx.beginPath();
+        for (let i = 0; i < cells.length; i++) {
+          const [r, c] = cells[i];
+          const up = c % 2 === 0;
+          const v = verts(r, c);
+          if (up) {
+            const rightNb = c < 2 * r ? idMap.get(r + "," + (c + 1)) : undefined;
+            const botNb = r + 1 < rows ? idMap.get((r + 1) + "," + (c + 1)) : undefined;
+            const leftNb = c > 0 ? idMap.get(r + "," + (c - 1)) : undefined;
+            if (!(i === goalIdx) && !isOpen(i, rightNb)) { ctx.moveTo(v[0].x, v[0].y); ctx.lineTo(v[2].x, v[2].y); }
+            if (!isOpen(i, botNb)) { ctx.moveTo(v[1].x, v[1].y); ctx.lineTo(v[2].x, v[2].y); }
+            if (!(i === startIdx) && !isOpen(i, leftNb)) { ctx.moveTo(v[1].x, v[1].y); ctx.lineTo(v[0].x, v[0].y); }
+          } else {
+            const rightNb = c < 2 * r ? idMap.get(r + "," + (c + 1)) : undefined;
+            const leftNb = c > 0 ? idMap.get(r + "," + (c - 1)) : undefined;
+            if (!isOpen(i, rightNb)) { ctx.moveTo(v[1].x, v[1].y); ctx.lineTo(v[2].x, v[2].y); }
+            if (!isOpen(i, leftNb)) { ctx.moveTo(v[0].x, v[0].y); ctx.lineTo(v[2].x, v[2].y); }
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      },
+      drawSol() {
+        ctx.save();
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.lineWidth = Math.max(4.5, hw * 0.44);
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(sMid.x - 6, sMid.y);
+        for (const id of path) { const p = ctr(id); ctx.lineTo(p.x, p.y); }
+        ctx.lineTo(gMid.x + 6, gMid.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+  }
+
+  // 4) HONEYCOMB HEXAGON (Book style flat-top hex inside big hexagon: top ↓ to bottom ↓)
+  function makeHexShape(radius, wallW) {
+    // Axial coords (q, r) with max(|q|, |r|, |q+r|) <= radius
+    const HEX_DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+    const idMap = new Map();
+    const cells = [];
+    for (let q = -radius; q <= radius; q++) {
+      const r1 = Math.max(-radius, -q - radius);
+      const r2 = Math.min(radius, -q + radius);
+      for (let r = r1; r <= r2; r++) {
+        idMap.set(q + "," + r, cells.length);
+        cells.push([q, r]);
+      }
+    }
+    const startIdx = idMap.get("0," + (-radius));
+    const goalIdx = idMap.get("0," + radius);
+
+    function getNbs(idx) {
+      const [q, r] = cells[idx];
+      const out = [];
+      for (const [dq, dr] of HEX_DIRS) {
+        const nid = idMap.get((q + dq) + "," + (r + dr));
+        if (nid !== undefined) out.push(nid);
+      }
+      return out;
+    }
+
+    const { open, path } = buildGraphMaze(cells.length, getNbs, startIdx, goalIdx);
+    const isOpen = (a, b) => a !== undefined && b !== undefined && open.has(Math.min(a,b) + ":" + Math.max(a,b));
+
+    const pad = 70;
+    const sqrt3 = Math.sqrt(3);
+    // Pointy-top hex grid
+    const s = Math.min((CANVAS_PX - pad * 2) / ((2 * radius + 1) * sqrt3), (CANVAS_PX - pad * 2) / ((3 * radius + 2)));
+    const cx0 = CANVAS_PX / 2, cy0 = CANVAS_PX / 2;
+
+    function centerOf(q, r) {
+      return { x: cx0 + s * sqrt3 * (q + r / 2), y: cy0 + s * 1.5 * r };
+    }
+    function cornersOf(q, r) {
+      const c = centerOf(q, r);
+      const pts = [];
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI / 180) * (60 * i - 30);
+        pts.push({ x: c.x + s * Math.cos(ang), y: c.y + s * Math.sin(ang) });
+      }
+      return pts;
+    }
+    // Edge k between corners[k] and corners[(k+1)%6] corresponds to neighbor:
+    // k=0: bottom-right (0, +1)? Check angles:
+    // i=0 (-30°), i=1 (+30°), i=2 (+90°), i=3 (+150°), i=4 (+210°), i=5 (+270°)
+    // Edge 0 (0→1): 0° (right) = (1,0)
+    // Edge 1 (1→2): +60° (bottom-right) = (0,1)
+    // Edge 2 (2→3): +120° (bottom-left) = (-1,1)
+    // Edge 3 (3→4): +180° (left) = (-1,0)
+    // Edge 4 (4→5): +240° (top-left) = (0,-1)
+    // Edge 5 (5→0): +300° (top-right) = (1,-1)
+    const EDGE_DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+    const sc = centerOf(0, -radius), gc = centerOf(0, radius);
+
+    return {
+      shapeName: "벌집형",
+      guide: "위쪽 ↓ 에서 출발해 아래쪽 ↓ 로 나가세요",
+      wallWidth: wallW,
+      basePen: Math.max(4, Math.min(13, s * 0.48)),
+      startPt: sc,
+      goalPt: gc,
+      hitR: Math.max(42, s * 1.9),
+      drawWalls() {
+        drawArrow(sc.x, sc.y - s - 40, sc.x, sc.y - s - 6, 13);
+        drawArrow(gc.x, gc.y + s + 6, gc.x, gc.y + s + 40, 13);
+        ctx.save();
+        ctx.strokeStyle = "#111111"; ctx.lineWidth = wallW; ctx.lineCap = "round";
+        ctx.beginPath();
+        for (let i = 0; i < cells.length; i++) {
+          const [q, r] = cells[i];
+          const pts = cornersOf(q, r);
+          for (let k = 0; k < 6; k++) {
+            const [dq, dr] = EDGE_DIRS[k];
+            const nid = idMap.get((q + dq) + "," + (r + dr));
+            // Open entrance on start top-left/top-right (k=4), exit on goal bottom-left/bottom-right (k=1)
+            if (i === startIdx && k === 4) continue;
+            if (i === goalIdx && k === 1) continue;
+            if (nid === undefined || (!isOpen(i, nid) && nid > i)) {
+              const p1 = pts[k], p2 = pts[(k + 1) % 6];
+              ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+            }
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      },
+      drawSol() {
+        ctx.save();
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.lineWidth = Math.max(4.5, s * 0.56);
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(sc.x, sc.y - s - 4);
+        for (const id of path) { const [q, r] = cells[id]; const p = centerOf(q, r); ctx.lineTo(p.x, p.y); }
+        ctx.lineTo(gc.x, gc.y + s + 4);
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+  }
+
+  // 5) CIRCLE / POLAR (Book style: top ↓ into rings, center ↑ goal)
+  function makeCircleShape(rings, wallW) {
+    // Ring 0 is center (1 cell). Rings 1..rings subdivide cleanly as radius doubles.
+    const counts = [1];
+    for (let r = 1; r <= rings; r++) {
+      const target = Math.max(counts[r - 1], Math.floor((2 * Math.PI * r) / 1.15));
+      if (r === 1) counts.push(6);
+      else {
+        const prev = counts[r - 1];
+        counts.push(target >= prev * 1.8 ? prev * 2 : prev);
+      }
+    }
+    const offsets = [0];
+    for (let r = 0; r < rings; r++) offsets.push(offsets[r] + counts[r]);
+    const total = offsets[rings] + counts[rings];
+    const idOf = (r, k) => offsets[r] + ((k % counts[r] + counts[r]) % counts[r]);
+    const info = [];
+    for (let r = 0; r <= rings; r++) {
+      for (let k = 0; k < counts[r]; k++) info.push([r, k]);
+    }
+
+    function getNbs(u) {
+      const [r, k] = info[u];
+      const out = [];
+      if (r === 0) {
+        for (let j = 0; j < counts[1]; j++) out.push(idOf(1, j));
+        return out;
+      }
+      const c = counts[r];
+      out.push(idOf(r, k + 1));
+      out.push(idOf(r, k - 1));
+      // inward
+      const ratioIn = c / counts[r - 1];
+      out.push(r - 1 === 0 ? 0 : idOf(r - 1, Math.floor(k / ratioIn)));
+      // outward
+      if (r < rings) {
+        const ratioOut = counts[r + 1] / c;
+        for (let m = 0; m < ratioOut; m++) out.push(idOf(r + 1, k * ratioOut + m));
+      }
+      return out;
+    }
+
+    // Top-most cell of outer ring (-90° = 3/4 turn)
+    const startK = Math.floor(counts[rings] * 0.75);
+    const startIdx = idOf(rings, startK);
+    const goalIdx = 0;
+    const { open, path } = buildGraphMaze(total, getNbs, startIdx, goalIdx);
+    const isOpen = (a, b) => open.has(Math.min(a,b) + ":" + Math.max(a,b));
+
+    const cx = CANVAS_PX / 2, cy = CANVAS_PX / 2;
+    const maxR = CANVAS_PX / 2 - 64;
+    const dr = maxR / (rings + 1);
+
+    function cellCenter(u) {
+      const [r, k] = info[u];
+      if (r === 0) return { x: cx, y: cy };
+      const ang = ((k + 0.5) / counts[r]) * Math.PI * 2;
+      const rad = (r + 0.5) * dr;
+      return { x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad };
+    }
+    const startAng = ((startK + 0.5) / counts[rings]) * Math.PI * 2;
+    const sxOut = cx + Math.cos(startAng) * (maxR + 40);
+    const syOut = cy + Math.sin(startAng) * (maxR + 40);
+    const sxIn = cx + Math.cos(startAng) * (maxR + 8);
+    const syIn = cy + Math.sin(startAng) * (maxR + 8);
+
+    return {
+      shapeName: "원형",
+      guide: "위쪽 ↓ 에서 출발해 가운데 원 안으로 들어가세요",
+      wallWidth: wallW,
+      basePen: Math.max(4, Math.min(13, dr * 0.30)),
+      startPt: cellCenter(startIdx),
+      goalPt: { x: cx, y: cy },
+      hitR: Math.max(44, dr * 1.4),
+      drawWalls() {
+        drawArrow(sxOut, syOut, sxIn, syIn, 13);
+        drawArrow(cx - 5, cy + 12, cx + 4, cy - 10, 10);
+        ctx.save();
+        ctx.strokeStyle = "#111111"; ctx.lineWidth = wallW; ctx.lineCap = "round";
+        ctx.beginPath();
+        // Arcs (inner wall of each cell in rings 1..rings) + outer boundary
+        for (let r = 1; r <= rings; r++) {
+          const rad = r * dr;
+          const c = counts[r];
+          for (let k = 0; k < c; k++) {
+            const u = idOf(r, k);
+            const ratioIn = c / counts[r - 1];
+            const inId = r - 1 === 0 ? 0 : idOf(r - 1, Math.floor(k / ratioIn));
+            if (!isOpen(u, inId)) {
+              const a1 = (k / c) * Math.PI * 2;
+              const a2 = ((k + 1) / c) * Math.PI * 2;
+              ctx.moveTo(cx + Math.cos(a1) * rad, cy + Math.sin(a1) * rad);
+              ctx.arc(cx, cy, rad, a1, a2);
+            }
+          }
+        }
+        // Outer circle with entrance gap at startK
+        const cOut = counts[rings];
+        for (let k = 0; k < cOut; k++) {
+          if (k === startK) continue;
+          const a1 = (k / cOut) * Math.PI * 2;
+          const a2 = ((k + 1) / cOut) * Math.PI * 2;
+          ctx.moveTo(cx + Math.cos(a1) * maxR, cy + Math.sin(a1) * maxR);
+          ctx.arc(cx, cy, maxR, a1, a2);
+        }
+        // Radial walls
+        for (let r = 1; r <= rings; r++) {
+          const r1 = r * dr, r2 = (r + 1) * dr;
+          const c = counts[r];
+          for (let k = 0; k < c; k++) {
+            const u = idOf(r, k);
+            const nxt = idOf(r, k + 1);
+            if (!isOpen(u, nxt)) {
+              const a = ((k + 1) / c) * Math.PI * 2;
+              ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+              ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+            }
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      },
+      drawSol() {
+        ctx.save();
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.lineWidth = Math.max(4.5, dr * 0.36);
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(sxIn, syIn);
+        for (const u of path) { const p = cellCenter(u); ctx.lineTo(p.x, p.y); }
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+  }
+
+  function makeMazeForLevel(levelNum) {
+    // Pick next shape from all 5 book shapes (avoid repeating same shape twice in a row)
+    let idx = randInt(5);
+    if (idx === lastShapeIdx) idx = (idx + 1) % 5;
+    lastShapeIdx = idx;
+
+    // Exact progression: Lv1 very easy -> Lv2..5 match book LEVEL1..4!
+    const cfg = {
+      1: { sq: 7,  sqW: 7,   dr: 8,  dc: 13, drW: 6,   tr: 9,  trW: 6,   hx: 3, hxW: 6,   cr: 5,  crW: 6 },
+      2: { sq: 14, sqW: 5,   dr: 12, dc: 21, drW: 4.5, tr: 14, trW: 4.5, hx: 5, hxW: 4.5, cr: 8,  crW: 4.5 },
+      3: { sq: 20, sqW: 4,   dr: 16, dc: 27, drW: 3.5, tr: 18, trW: 3.5, hx: 7, hxW: 3.6, cr: 11, crW: 3.6 },
+      4: { sq: 26, sqW: 3.2, dr: 20, dc: 33, drW: 2.8, tr: 24, trW: 2.8, hx: 9, hxW: 2.9, cr: 14, crW: 2.9 },
+      5: { sq: 33, sqW: 2.5, dr: 24, dc: 41, drW: 2.2, tr: 29, trW: 2.2, hx: 11,hxW: 2.3, cr: 17, crW: 2.3 }
+    }[levelNum];
+
+    if (idx === 0) return makeSquare(cfg.sq, cfg.sqW);
+    if (idx === 1) return makeDeltaRect(cfg.dr, cfg.dc, cfg.drW);
+    if (idx === 2) return makeTriangleShape(cfg.tr, cfg.trW);
+    if (idx === 3) return makeHexShape(cfg.hx, cfg.hxW);
+    return makeCircleShape(cfg.cr, cfg.crW);
+  }
+
+  function formatClock(ms) {
+    const sec = Math.max(0, Math.floor(ms / 1000));
+    return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+  }
+
+  function formatKoreanTime(ms) {
+    const sec = Math.max(0.1, ms / 1000);
+    if (sec < 60) return sec.toFixed(1) + "초";
+    return Math.floor(sec / 60) + "분 " + Math.floor(sec % 60) + "초";
+  }
+
+  function bestKey() { return "best_time_book5_" + lv; }
+
+  function updateBestUI() {
+    const raw = localStorage.getItem(bestKey());
+    const val = raw ? parseFloat(raw) : 0;
+    bestTimeDisplayEl.textContent = val > 0 ? formatKoreanTime(val) : "-";
+  }
+
+  function updateUI() {
+    doneCountEl.textContent = String(completedCount);
+    levelBtns.forEach(b => b.classList.toggle("active", parseInt(b.dataset.lv, 10) === lv));
+    swatches.forEach(s => s.classList.toggle("active", s.dataset.color === penColor));
+    widthBtns.forEach(b => b.classList.toggle("active", Math.abs(parseFloat(b.dataset.width) - widthScale) < 0.05));
+    if (maze) {
+      shapeTagEl.textContent = "LEVEL" + lv + " · " + maze.shapeName;
+      guideTextEl.textContent = maze.guide;
+    }
+  }
+
+  function applyZoomAndMode() {
+    const pct = Math.round(zoom * 100) + "%";
+    stage.style.width = pct;
+    stage.style.height = pct;
+    viewport.classList.toggle("pannable", panMode);
+    modeDrawBtn.classList.toggle("active", !panMode);
+    modePanBtn.classList.toggle("active", panMode);
+    zoomBtns.forEach(b => b.classList.toggle("active", parseFloat(b.dataset.zoom) === zoom));
+    if (zoom === 1 && panMode) {
+      panMode = false;
+      viewport.classList.remove("pannable");
+      modeDrawBtn.classList.add("active");
+      modePanBtn.classList.remove("active");
+    }
+  }
+
+  function startTimerIfNeeded() {
+    if (startTimeMs !== null || solvedThisMaze || showAnswer) return;
+    startTimeMs = performance.now();
+    timerHintEl.textContent = "시간 측정 중…";
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (startTimeMs !== null) {
+        elapsedMs = performance.now() - startTimeMs;
+        timerDisplayEl.textContent = formatClock(elapsedMs);
+      }
+    }, 200);
+  }
+
+  function stopTimer() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (startTimeMs !== null) {
+      elapsedMs = performance.now() - startTimeMs;
+      startTimeMs = null;
+      timerDisplayEl.textContent = formatClock(elapsedMs);
+    }
+  }
+
+  function resetTimer() {
+    stopTimer();
+    elapsedMs = 0;
+    timerDisplayEl.textContent = "00:00";
+    timerHintEl.textContent = "선을 긋기 시작하면 시간이 재져요";
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, CANVAS_PX, CANVAS_PX);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, CANVAS_PX, CANVAS_PX);
+    if (!maze) return;
+
+    if (showAnswer) maze.drawSol();
+
+    // User strokes
+    ctx.save();
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (const s of strokes) {
+      if (!s.points.length) continue;
+      ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = s.width;
+      if (s.points.length === 1) {
+        ctx.beginPath(); ctx.arc(s.points[0].x, s.points[0].y, s.width / 2, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.moveTo(s.points[0].x, s.points[0].y);
+        for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i].x, s.points[i].y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    maze.drawWalls();
+  }
+
+  function loadNewMaze() {
+    showAnswer = false;
+    solvedThisMaze = false;
+    touchedStart = false;
+    maze = makeMazeForLevel(lv);
+    strokes = [];
+    currentStroke = null;
+    answerBtn.classList.remove("active");
+    answerBtn.textContent = "정답 보기";
+    celebrationEl.classList.remove("show");
+    undoBtn.disabled = true;
+    zoom = 1; panMode = false;
+    viewport.scrollLeft = 0; viewport.scrollTop = 0;
+    applyZoomAndMode();
+    resetTimer();
+    updateUI();
+    updateBestUI();
+    draw();
+  }
+
+  function toCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * CANVAS_PX,
+      y: ((clientY - rect.top) / rect.height) * CANVAS_PX
+    };
+  }
+
+  function checkProgress(pt) {
+    if (!maze) return;
+    if (Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= maze.hitR) touchedStart = true;
+    if (!solvedThisMaze && touchedStart && !showAnswer && Math.hypot(pt.x - maze.goalPt.x, pt.y - maze.goalPt.y) <= maze.hitR) {
+      finishMaze();
+    }
+  }
+
+  function finishMaze() {
+    solvedThisMaze = true;
+    stopTimer();
+    const takenText = formatKoreanTime(elapsedMs);
+    timerHintEl.textContent = "완료 시간: " + takenText;
+    const key = bestKey();
+    const prevBest = parseFloat(localStorage.getItem(key) || "0");
+    let isNewBest = false;
+    if (elapsedMs > 0 && (!prevBest || elapsedMs < prevBest)) {
+      localStorage.setItem(key, String(Math.round(elapsedMs)));
+      isNewBest = true;
+    }
+    updateBestUI();
+    completedCount += 1;
+    localStorage.setItem("completed_count", String(completedCount));
+    updateUI();
+    celebrationEl.textContent = isNewBest
+      ? "🎉 도착했어요! " + takenText + " 걸렸어요 (최고 기록!)"
+      : "🎉 도착했어요! " + takenText + " 걸렸어요. 참 잘하셨어요!";
+    celebrationEl.classList.add("show");
+  }
+
+  function onPointerDown(e) {
+    if (panMode || activePointerId !== null) return;
+    activePointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    startTimerIfNeeded();
+    const pt = toCanvasCoords(e.clientX, e.clientY);
+    currentStroke = { color: penColor, width: maze.basePen * widthScale, points: [pt] };
+    strokes.push(currentStroke);
+    undoBtn.disabled = false;
+    checkProgress(pt);
+    draw();
+  }
+
+  function onPointerMove(e) {
+    if (e.pointerId !== activePointerId || !currentStroke) return;
+    e.preventDefault();
+    const pt = toCanvasCoords(e.clientX, e.clientY);
+    const last = currentStroke.points[currentStroke.points.length - 1];
+    if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 2.5) {
+      currentStroke.points.push(pt);
+      checkProgress(pt);
+      draw();
+    }
+  }
+
+  function onPointerUp(e) {
+    if (e.pointerId !== activePointerId) return;
+    activePointerId = null; currentStroke = null;
+  }
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerUp);
+
+  levelBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      lv = parseInt(btn.dataset.lv, 10);
+      localStorage.setItem("maze_lv5", String(lv));
+      loadNewMaze();
+    });
+  });
+
+  undoBtn.addEventListener("click", () => {
+    if (strokes.length > 0) { strokes.pop(); undoBtn.disabled = strokes.length === 0; draw(); }
+  });
+
+  clearBtn.addEventListener("click", () => {
+    strokes = []; currentStroke = null; touchedStart = false; solvedThisMaze = false;
+    undoBtn.disabled = true; celebrationEl.classList.remove("show"); resetTimer(); draw();
+  });
+
+  answerBtn.addEventListener("click", () => {
+    showAnswer = !showAnswer;
+    if (showAnswer && startTimeMs !== null) {
+      stopTimer(); timerHintEl.textContent = "정답을 확인했어요";
+    }
+    answerBtn.classList.toggle("active", showAnswer);
+    answerBtn.textContent = showAnswer ? "정답 숨기기" : "정답 보기";
+    draw();
+  });
+
+  newBtn.addEventListener("click", loadNewMaze);
+  modeDrawBtn.addEventListener("click", () => { panMode = false; applyZoomAndMode(); });
+  modePanBtn.addEventListener("click", () => { if (zoom === 1) zoom = 1.6; panMode = true; applyZoomAndMode(); });
+
+  zoomBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      zoom = parseFloat(btn.dataset.zoom);
+      if (zoom === 1) { panMode = false; viewport.scrollLeft = 0; viewport.scrollTop = 0; }
+      applyZoomAndMode();
+    });
+  });
+
+  swatches.forEach(btn => {
+    btn.addEventListener("click", () => {
+      penColor = btn.dataset.color; localStorage.setItem("pen_color", penColor); updateUI();
+    });
+  });
+
+  widthBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      widthScale = parseFloat(btn.dataset.width); localStorage.setItem("pen_wscale", String(widthScale)); updateUI();
+    });
+  });
+
+  loadNewMaze();
+})();
+</script>
+</body>
+</html>
