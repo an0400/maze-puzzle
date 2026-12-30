@@ -115,10 +115,10 @@
   .level-row {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 5px;
+    gap: 4px;
     background: #EFEADF;
-    padding: 5px;
-    border-radius: 13px;
+    padding: 4px;
+    border-radius: 12px;
   }
 
   .level-btn {
@@ -126,24 +126,17 @@
     background: transparent;
     color: var(--muted);
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 700;
-    min-height: 44px;
-    border-radius: 9px;
+    min-height: 36px;
+    border-radius: 8px;
     cursor: pointer;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    line-height: 1.15;
-    padding: 2px;
-  }
-
-  .level-btn small {
-    font-size: 10px;
-    font-weight: 600;
-    opacity: 0.78;
-    margin-top: 1px;
+    line-height: 1.1;
+    padding: 4px 2px;
+    white-space: nowrap;
   }
 
   .level-btn.active {
@@ -296,15 +289,15 @@
   .swatches {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 2px;
   }
 
   .swatch {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
     border-radius: 999px;
-    border: 3px solid transparent;
-    padding: 3px;
+    border: 2.5px solid transparent;
+    padding: 2px;
     background: transparent;
     cursor: pointer;
     display: flex;
@@ -378,12 +371,17 @@
     </div>
   </div>
 
+  <div class="best-line">
+    <span id="timerHint">위의 '시작' 버튼을 누르면 시간이 재져요</span>
+    <span>이 레벨 최고 <strong id="bestTimeDisplay">-</strong></span>
+  </div>
+
   <div class="level-row" role="tablist" aria-label="레벨 선택">
-    <button class="level-btn active" data-lv="1" type="button">레벨 1<small>아주 쉬움</small></button>
-    <button class="level-btn" data-lv="2" type="button">레벨 2<small>쉬움</small></button>
-    <button class="level-btn" data-lv="3" type="button">레벨 3<small>보통</small></button>
-    <button class="level-btn" data-lv="4" type="button">레벨 4<small>어려움</small></button>
-    <button class="level-btn" data-lv="5" type="button">레벨 5<small>도전</small></button>
+    <button class="level-btn active" data-lv="1" type="button">레벨 1</button>
+    <button class="level-btn" data-lv="2" type="button">레벨 2</button>
+    <button class="level-btn" data-lv="3" type="button">레벨 3</button>
+    <button class="level-btn" data-lv="4" type="button">레벨 4</button>
+    <button class="level-btn" data-lv="5" type="button">레벨 5</button>
   </div>
 
   <div class="board-card">
@@ -411,11 +409,6 @@
     </div>
 
     <div class="celebration" id="celebration"></div>
-
-    <div class="best-line">
-      <span id="timerHint">위의 '시작' 버튼을 누르면 시간이 재져요</span>
-      <span>이 레벨 최고 <strong id="bestTimeDisplay">-</strong></span>
-    </div>
 
     <div class="tools-row">
       <div class="swatches" role="group" aria-label="펜 색깔">
