@@ -192,8 +192,7 @@
   .meta-line {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    justify-content: center;
     font-size: 13px;
     color: var(--muted);
     padding: 0 2px;
@@ -484,8 +483,8 @@
 
   .controls {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
   }
 
   .btn {
@@ -493,10 +492,12 @@
     background: var(--surface);
     color: var(--ink);
     font-family: inherit;
-    font-size: 16px;
+    font-size: 13px;
     font-weight: 700;
-    min-height: 50px;
-    border-radius: 13px;
+    min-height: 46px;
+    padding: 0 2px;
+    border-radius: 12px;
+    white-space: nowrap;
     cursor: pointer;
   }
 
@@ -523,7 +524,12 @@
 
   @media (min-width: 720px) {
     .controls {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .btn {
+      font-size: 15px;
+      min-height: 50px;
     }
   }
 </style>
@@ -566,7 +572,6 @@
 
     <div class="meta-line">
       <span id="guideText">화살표 ↓ 에서 출발해 ↓ 로 나가세요</span>
-      <button class="history-btn" id="historyBtn" type="button">기록함</button>
     </div>
 
     <div class="canvas-viewport" id="viewport">
@@ -596,6 +601,7 @@
     <button class="btn" id="undoBtn" type="button" disabled>되돌리기</button>
     <button class="btn" id="clearBtn" type="button">다 지우기</button>
     <button class="btn btn-answer" id="answerBtn" type="button">정답 보기</button>
+    <button class="btn" id="historyBtn" type="button">기록함</button>
     <button class="btn btn-primary" id="newBtn" type="button">새 미로</button>
   </div>
 </div>
