@@ -192,10 +192,178 @@
   .meta-line {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    gap: 8px;
     font-size: 13px;
     color: var(--muted);
-    padding: 0 4px;
+    padding: 0 2px;
+  }
+
+  .history-btn {
+    flex-shrink: 0;
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 32px;
+    padding: 0 11px;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+
+  .history-btn:active {
+    background: #F2EDE3;
+  }
+
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.55);
+    z-index: 100;
+    padding: 16px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-sheet {
+    width: 100%;
+    max-width: 560px;
+    max-height: 86vh;
+    background: var(--surface);
+    border-radius: 18px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    gap: 8px;
+  }
+
+  .modal-head h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  .modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    flex: 1;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hist-empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.6;
+    padding: 36px 12px;
+    white-space: pre-line;
+  }
+
+  .hist-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  @media (min-width: 520px) {
+    .hist-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .hist-card {
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    padding: 8px;
+    background: #FFFFFF;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .hist-card:active {
+    background: #F5F1E8;
+  }
+
+  .hist-card img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    border: 1px solid #EFECE6;
+    border-radius: 8px;
+    background: #FFFFFF;
+    display: block;
+  }
+
+  .hist-card-title {
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  .hist-card-meta {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .hist-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .hist-detail img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    background: #FFFFFF;
+  }
+
+  .hist-detail-meta {
+    font-size: 14px;
+    color: var(--ink);
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  .hist-detail-sub {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .hist-detail-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .btn-danger {
+    border-color: #FCA5A5;
+    color: #B91C1C;
+    background: #FEF2F2;
   }
 
   .shape-tag {
@@ -398,6 +566,7 @@
 
     <div class="meta-line">
       <span id="guideText">화살표 ↓ 에서 출발해 ↓ 로 나가세요</span>
+      <button class="history-btn" id="historyBtn" type="button">기록함</button>
     </div>
 
     <div class="canvas-viewport" id="viewport">
@@ -431,6 +600,16 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="historyModal" role="dialog" aria-modal="true" aria-label="기록함">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h2 id="historyTitle">기록함</h2>
+      <button class="history-btn" id="historyCloseBtn" type="button">닫기</button>
+    </div>
+    <div class="modal-body" id="historyBody"></div>
+  </div>
+</div>
+
 <script>
 (function() {
   const CANVAS_PX = 1000;
@@ -461,6 +640,181 @@
   const clearBtn = document.getElementById("clearBtn");
   const answerBtn = document.getElementById("answerBtn");
   const newBtn = document.getElementById("newBtn");
+  const historyBtn = document.getElementById("historyBtn");
+  const historyModal = document.getElementById("historyModal");
+  const historyTitleEl = document.getElementById("historyTitle");
+  const historyBodyEl = document.getElementById("historyBody");
+  const historyCloseBtn = document.getElementById("historyCloseBtn");
+
+  const HIST_INDEX_KEY = "maze_history_ids";
+  const HIST_MAX = 30;
+  function histItemKey(id) { return "maze_hist_" + id; }
+
+  function loadHistoryIds() {
+    try {
+      const raw = localStorage.getItem(HIST_INDEX_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter(x => typeof x === "string") : [];
+    } catch { return []; }
+  }
+
+  function loadHistoryItem(id) {
+    try {
+      const raw = localStorage.getItem(histItemKey(id));
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  }
+
+  function captureSnapshotDataUrl() {
+    const size = 520;
+    const off = document.createElement("canvas");
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext("2d");
+    octx.fillStyle = "#FFFFFF";
+    octx.fillRect(0, 0, size, size);
+    octx.drawImage(canvas, 0, 0, size, size);
+    return off.toDataURL("image/jpeg", 0.72);
+  }
+
+  function saveHistoryRecord(recordLv, shapeName, ms) {
+    draw();
+    const id = String(Date.now());
+    const rec = {
+      id,
+      lv: recordLv,
+      shape: shapeName || "",
+      ms: Math.round(ms),
+      at: Date.now(),
+      img: captureSnapshotDataUrl()
+    };
+    const ids = loadHistoryIds().filter(x => x !== id);
+    ids.unshift(id);
+    while (ids.length > HIST_MAX) {
+      const oldId = ids.pop();
+      localStorage.removeItem(histItemKey(oldId));
+    }
+    const payload = JSON.stringify(rec);
+    try {
+      localStorage.setItem(histItemKey(id), payload);
+      localStorage.setItem(HIST_INDEX_KEY, JSON.stringify(ids));
+    } catch {
+      while (ids.length > 5) {
+        const oldId = ids.pop();
+        localStorage.removeItem(histItemKey(oldId));
+      }
+      try {
+        localStorage.setItem(histItemKey(id), payload);
+        localStorage.setItem(HIST_INDEX_KEY, JSON.stringify(ids));
+      } catch {}
+    }
+  }
+
+  function formatDateTime(ts) {
+    const d = new Date(ts);
+    const mm = d.getMonth() + 1;
+    const dd = d.getDate();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mi = String(d.getMinutes()).padStart(2, "0");
+    return mm + "/" + dd + " " + hh + ":" + mi;
+  }
+
+  function deleteHistoryRecord(id) {
+    localStorage.removeItem(histItemKey(id));
+    const ids = loadHistoryIds().filter(x => x !== id);
+    localStorage.setItem(HIST_INDEX_KEY, JSON.stringify(ids));
+    renderHistoryList();
+  }
+
+  function renderHistoryDetail(rec) {
+    historyTitleEl.textContent = "레벨 " + rec.lv + (rec.shape ? " · " + rec.shape : "");
+    historyBodyEl.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "hist-detail";
+
+    const img = document.createElement("img");
+    img.src = rec.img;
+    img.alt = "완료한 미로";
+    wrap.appendChild(img);
+
+    const meta = document.createElement("div");
+    meta.className = "hist-detail-meta";
+    meta.textContent = "완료 시간 " + formatKoreanTime(rec.ms);
+    const sub = document.createElement("div");
+    sub.className = "hist-detail-sub";
+    sub.textContent = formatDateTime(rec.at);
+    meta.appendChild(sub);
+    wrap.appendChild(meta);
+
+    const actions = document.createElement("div");
+    actions.className = "hist-detail-actions";
+
+    const backBtn = document.createElement("button");
+    backBtn.className = "btn";
+    backBtn.type = "button";
+    backBtn.textContent = "목록으로";
+    backBtn.addEventListener("click", renderHistoryList);
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn btn-danger";
+    delBtn.type = "button";
+    delBtn.textContent = "삭제";
+    delBtn.addEventListener("click", () => deleteHistoryRecord(rec.id));
+
+    actions.appendChild(backBtn);
+    actions.appendChild(delBtn);
+    wrap.appendChild(actions);
+    historyBodyEl.appendChild(wrap);
+  }
+
+  function renderHistoryList() {
+    const ids = loadHistoryIds();
+    const items = ids.map(loadHistoryItem).filter(Boolean);
+    historyTitleEl.textContent = "기록함 (" + items.length + "/" + HIST_MAX + ")";
+    historyBodyEl.innerHTML = "";
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "hist-empty";
+      empty.textContent = "아직 저장된 기록이 없어요.\n미로를 완료하면 여기에 자동으로 저장됩니다.";
+      historyBodyEl.appendChild(empty);
+      return;
+    }
+    const grid = document.createElement("div");
+    grid.className = "hist-grid";
+    for (const rec of items) {
+      const card = document.createElement("button");
+      card.className = "hist-card";
+      card.type = "button";
+
+      const img = document.createElement("img");
+      img.src = rec.img;
+      img.alt = "레벨 " + rec.lv + " 완료 기록";
+      card.appendChild(img);
+
+      const title = document.createElement("div");
+      title.className = "hist-card-title";
+      title.textContent = "레벨 " + rec.lv + (rec.shape ? " · " + rec.shape : "");
+      card.appendChild(title);
+
+      const meta = document.createElement("div");
+      meta.className = "hist-card-meta";
+      meta.textContent = formatKoreanTime(rec.ms) + " · " + formatDateTime(rec.at);
+      card.appendChild(meta);
+
+      card.addEventListener("click", () => renderHistoryDetail(rec));
+      grid.appendChild(card);
+    }
+    historyBodyEl.appendChild(grid);
+  }
+
+  function openHistory() {
+    renderHistoryList();
+    historyModal.classList.add("open");
+  }
+
+  function closeHistory() {
+    historyModal.classList.remove("open");
+  }
 
   function doneKey(level) { return "completed_count_lv" + level; }
   function getDoneCount(level) { return parseInt(localStorage.getItem(doneKey(level)) || "0", 10) || 0; }
@@ -1298,6 +1652,7 @@
     updateBestUI();
     const nextDone = getDoneCount(lv) + 1;
     localStorage.setItem(doneKey(lv), String(nextDone));
+    saveHistoryRecord(lv, maze ? maze.shapeName : "", elapsedMs);
     updateUI();
     celebrationEl.textContent = isNewBest
       ? "🎉 도착했어요! " + takenText + " 걸렸어요 (최고 기록!)"
@@ -1374,6 +1729,9 @@
   });
 
   newBtn.addEventListener("click", loadNewMaze);
+  historyBtn.addEventListener("click", openHistory);
+  historyCloseBtn.addEventListener("click", closeHistory);
+  historyModal.addEventListener("click", (e) => { if (e.target === historyModal) closeHistory(); });
   modeDrawBtn.addEventListener("click", () => { panMode = false; applyZoomAndMode(); });
   modePanBtn.addEventListener("click", () => { if (zoom === 1) zoom = 1.6; panMode = true; applyZoomAndMode(); });
 
