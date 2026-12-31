@@ -56,6 +56,23 @@
     padding: 2px 2px 0;
   }
 
+  .title-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.05;
+    margin-top: -3px;
+  }
+
+  .ver-text {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-top: 1px;
+    letter-spacing: 0.2px;
+    font-variant-numeric: tabular-nums;
+  }
+
   h1 {
     margin: 0;
     font-family: Jua, Pretendard, sans-serif;
@@ -604,7 +621,10 @@
 <body>
 <div class="app">
   <div class="header">
-    <h1>AnKang 미로 찾기</h1>
+    <div class="title-wrap">
+      <h1>AnKang 미로 찾기</h1>
+      <div class="ver-text" id="verText">Ver. 26.12.31.001</div>
+    </div>
     <div class="stats-row">
       <button class="timer-pill start-ready" id="timerDisplay" type="button">▶ 시작</button>
       <div class="score-pill">완료 <span id="doneCount">0</span>판</div>
@@ -2074,7 +2094,7 @@ if ("serviceWorker" in navigator) {
     }
   }
 
-  const APP_VERSION = "20261231-1025";
+  const APP_VERSION = "26.12.31.001";
   let checkingUpdate = false;
   async function checkForUpdate() {
     if (checkingUpdate) return;
@@ -2097,7 +2117,6 @@ if ("serviceWorker" in navigator) {
     }
   }
 
-  // Check on New Maze button and level button clicks
   const newBtn = document.getElementById("newBtn");
   if (newBtn) newBtn.addEventListener("click", checkForUpdate);
   document.querySelectorAll(".level-btn").forEach(btn => {
