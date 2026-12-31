@@ -623,7 +623,7 @@
   <div class="header">
     <div class="title-wrap">
       <h1>AnKang 미로 찾기</h1>
-      <div class="ver-text" id="verText">Ver. 26.12.31.001</div>
+      <div class="ver-text" id="verText">Ver. 26.12.31.002</div>
     </div>
     <div class="stats-row">
       <button class="timer-pill start-ready" id="timerDisplay" type="button">▶ 시작</button>
@@ -1034,8 +1034,10 @@
   function buildGraphMaze(nodeCount, getNeighbors, startIdx, goalIdx) {
     const adj = Array.from({ length: nodeCount }, () => []);
     const vis = new Uint8Array(nodeCount);
-    vis[startIdx] = 1;
-    const stack = [startIdx];
+    // Random seed cell balances forward vs backward difficulty (no bias toward start!)
+    const root = randInt(nodeCount);
+    vis[root] = 1;
+    const stack = [root];
     while (stack.length) {
       // Growing Tree mix: 55% newest (corridors) + 45% random (more branches/forks)
       const pick = Math.random() < 0.55 ? stack.length - 1 : randInt(stack.length);
@@ -1083,8 +1085,10 @@
     const walls = Array.from({ length: n }, () => Array.from({ length: n }, () => [1,1,1,1]));
     const vis = Array.from({ length: n }, () => Array(n).fill(false));
     const mid = Math.floor(n / 2);
-    const stack = [[0, mid]];
-    vis[0][mid] = true;
+    // Random seed cell balances forward vs backward difficulty
+    const rootR = randInt(n), rootC = randInt(n);
+    const stack = [[rootR, rootC]];
+    vis[rootR][rootC] = true;
     while (stack.length) {
       // Growing Tree mix for more branches/forks along the path
       const pick = Math.random() < 0.55 ? stack.length - 1 : randInt(stack.length);
@@ -1188,7 +1192,9 @@
     }
     let sc = Math.floor(cols / 2); if (sc % 2 === 0) sc += 1;
     let gc = Math.floor(cols / 2); if ((rows - 1 + gc) % 2 !== 0) gc += 1;
-    const stack = [[0, sc]]; vis[0][sc] = true;
+    // Random seed cell balances forward vs backward difficulty
+    const rootR = randInt(rows), rootC = randInt(cols);
+    const stack = [[rootR, rootC]]; vis[rootR][rootC] = true;
     while (stack.length) {
       // Growing Tree mix for more branches/forks along the path
       const pick = Math.random() < 0.55 ? stack.length - 1 : randInt(stack.length);
@@ -2094,7 +2100,7 @@ if ("serviceWorker" in navigator) {
     }
   }
 
-  const APP_VERSION = "26.12.31.001";
+  const APP_VERSION = "26.12.31.002";
   let checkingUpdate = false;
   async function checkForUpdate() {
     if (checkingUpdate) return;
