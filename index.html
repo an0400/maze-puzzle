@@ -971,6 +971,7 @@
   let showAnswer = false;
   let solvedThisMaze = false;
   let touchedStart = false;
+  let wentOutside = false;
   let activePointerId = null;
 
   let startTimeMs = null;
@@ -1115,6 +1116,9 @@
       startPt: { x: sx, y: sy },
       goalPt: { x: gx, y: gy },
       hitR: Math.max(24, cell * 0.52),
+      isInside(pt) {
+        return pt.x >= pad - 4 && pt.x <= pad + size + 4 && pt.y >= pad - 4 && pt.y <= pad + size + 4;
+      },
       drawWalls() {
         drawArrow(sx, sy - 44, sx, sy - 10, 14);
         drawArrow(gx, gy + 10, gx, gy + 44, 14);
@@ -1209,6 +1213,11 @@
       startPt: { x: sx, y: oy },
       goalPt: { x: gx, y: oy + rows * th },
       hitR: Math.max(24, hw * 0.95),
+      isInside(pt) {
+        const totalW = (cols + 1) * hw;
+        const totalH = rows * th;
+        return pt.x >= ox - 4 && pt.x <= ox + totalW + 4 && pt.y >= oy - 4 && pt.y <= oy + totalH + 4;
+      },
       drawWalls() {
         drawArrow(sx, oy - 44, sx, oy - 10, 14);
         drawArrow(gx, oy + rows * th + 10, gx, oy + rows * th + 44, 14);
@@ -1317,6 +1326,13 @@
       startPt: sMid,
       goalPt: gMid,
       hitR: Math.max(24, hw * 0.95),
+      isInside(pt) {
+        const cx = CANVAS_PX / 2;
+        const h = rows * th;
+        if (pt.y < oy - 4 || pt.y > oy + h + 4) return false;
+        const frac = Math.max(0, Math.min(1, (pt.y - oy) / h));
+        return Math.abs(pt.x - cx) <= frac * (rows * hw) + 5;
+      },
       drawWalls() {
         drawArrow(sMid.x - 44, sMid.y, sMid.x - 10, sMid.y, 14);
         drawArrow(gMid.x + 10, gMid.y, gMid.x + 44, gMid.y, 14);
@@ -1432,6 +1448,12 @@
       startPt: sMid,
       goalPt: gMid,
       hitR: Math.max(24, s * 0.85),
+      isInside(pt) {
+        const qf = ((sqrt3 / 3) * (pt.x - cx0) - (1 / 3) * (pt.y - cy0)) / s;
+        const rf = ((2 / 3) * (pt.y - cy0)) / s;
+        const sf = -qf - rf;
+        return Math.max(Math.abs(qf), Math.abs(rf), Math.abs(sf)) <= radius + 0.68;
+      },
       drawWalls() {
         drawArrow(sMid.x + sNx * 40, sMid.y + sNy * 40, sMid.x + sNx * 7, sMid.y + sNy * 7, 13);
         drawArrow(gMid.x + gNx * 7, gMid.y + gNy * 7, gMid.x + gNx * 40, gMid.y + gNy * 40, 13);
@@ -1545,6 +1567,9 @@
       goalPt: { x: cx, y: cy },
       hitR: Math.max(26, dr * 0.72),
       exitR: Math.max(22, dr * 0.65),
+      isInside(pt) {
+        return Math.hypot(pt.x - cx, pt.y - cy) <= maxR + 6;
+      },
       drawWalls() {
         drawArrow(sxOut, syOut, sxIn, syIn, 13);
         drawArrow(cx - 5, cy + 12, cx + 4, cy - 10, 10);
@@ -1817,6 +1842,7 @@
     showAnswer = false;
     solvedThisMaze = false;
     touchedStart = false;
+    wentOutside = false;
     maze = makeMazeForLevel(lv);
     rebuildWallMask();
     strokes = [];
@@ -1846,10 +1872,16 @@
     if (!maze) return;
     const entryR = maze.hitR;
     const exitR = maze.exitR || maze.hitR;
-    if (Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= entryR) {
+    const nearStart = Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= entryR;
+    const nearGoal = Math.hypot(pt.x - maze.goalPt.x, pt.y - maze.goalPt.y) <= exitR;
+    if (nearStart) {
       touchedStart = true;
+      wentOutside = false;
+    } else if (touchedStart && !nearGoal && maze.isInside && !maze.isInside(pt)) {
+      wentOutside = true;
+      timerHintEl.textContent = "미로 바깥으로 돌아가면 안 돼요! 안쪽 길로 따라가 주세요";
     }
-    if (!solvedThisMaze && touchedStart && !showAnswer && Math.hypot(pt.x - maze.goalPt.x, pt.y - maze.goalPt.y) <= exitR) {
+    if (!solvedThisMaze && touchedStart && !wentOutside && !showAnswer && nearGoal) {
       finishMaze();
     }
   }
@@ -1942,13 +1974,19 @@
 
   function recomputeTouchedStart() {
     touchedStart = false;
+    wentOutside = false;
     if (!maze) return;
     const entryR = maze.hitR;
+    const exitR = maze.exitR || maze.hitR;
     for (const s of strokes) {
       for (const p of s.points) {
-        if (Math.hypot(p.x - maze.startPt.x, p.y - maze.startPt.y) <= entryR) {
+        const nearStart = Math.hypot(p.x - maze.startPt.x, p.y - maze.startPt.y) <= entryR;
+        const nearGoal = Math.hypot(p.x - maze.goalPt.x, p.y - maze.goalPt.y) <= exitR;
+        if (nearStart) {
           touchedStart = true;
-          return;
+          wentOutside = false;
+        } else if (touchedStart && !nearGoal && maze.isInside && !maze.isInside(p)) {
+          wentOutside = true;
         }
       }
     }
@@ -1964,7 +2002,7 @@
   });
 
   clearBtn.addEventListener("click", () => {
-    strokes = []; currentStroke = null; touchedStart = false; solvedThisMaze = false;
+    strokes = []; currentStroke = null; touchedStart = false; wentOutside = false; solvedThisMaze = false;
     undoBtn.disabled = true; celebrationEl.classList.remove("show"); resetTimer(); draw();
   });
 
