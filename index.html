@@ -726,9 +726,17 @@
   const viewport = document.getElementById("viewport");
   const stage = document.getElementById("stage");
   const canvas = document.getElementById("mazeCanvas");
-  const ctx = canvas.getContext("2d");
+  let ctx = canvas.getContext("2d");
   canvas.width = CANVAS_PX;
   canvas.height = CANVAS_PX;
+
+  const MASK_PX = 500;
+  const maskCanvas = document.createElement("canvas");
+  maskCanvas.width = MASK_PX;
+  maskCanvas.height = MASK_PX;
+  const maskCtx = maskCanvas.getContext("2d", { willReadFrequently: true });
+  let wallMaskData = null;
+  let drawingWallMask = false;
 
   const doneCountEl = document.getElementById("doneCount");
   const timerDisplayEl = document.getElementById("timerDisplay");
@@ -963,6 +971,8 @@
   let showAnswer = false;
   let solvedThisMaze = false;
   let touchedStart = false;
+  let strokeConnected = false;
+  let validTip = null;
   let activePointerId = null;
 
   let startTimeMs = null;
@@ -981,6 +991,7 @@
   }
 
   function drawArrow(x1, y1, x2, y2, headLen) {
+    if (drawingWallMask) return;
     const ang = Math.atan2(y2 - y1, x2 - x1);
     ctx.save();
     ctx.strokeStyle = "#111111";
@@ -1731,11 +1742,53 @@
     maze.drawWalls();
   }
 
+  function rebuildWallMask() {
+    if (!maze) { wallMaskData = null; return; }
+    maskCtx.save();
+    maskCtx.setTransform(1, 0, 0, 1, 0, 0);
+    maskCtx.fillStyle = "#FFFFFF";
+    maskCtx.fillRect(0, 0, MASK_PX, MASK_PX);
+    maskCtx.scale(MASK_PX / CANVAS_PX, MASK_PX / CANVAS_PX);
+    const prevCtx = ctx;
+    drawingWallMask = true;
+    try {
+      ctx = maskCtx;
+      maze.drawWalls();
+    } finally {
+      ctx = prevCtx;
+      drawingWallMask = false;
+      maskCtx.restore();
+    }
+    wallMaskData = maskCtx.getImageData(0, 0, MASK_PX, MASK_PX).data;
+  }
+
+  function isWallPoint(pt) {
+    if (!wallMaskData) return false;
+    const mx = Math.round((pt.x / CANVAS_PX) * (MASK_PX - 1));
+    const my = Math.round((pt.y / CANVAS_PX) * (MASK_PX - 1));
+    if (mx < 0 || mx >= MASK_PX || my < 0 || my >= MASK_PX) return false;
+    const idx = (my * MASK_PX + mx) * 4;
+    return wallMaskData[idx] < 120;
+  }
+
+  function segmentHitsWall(a, b) {
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(1, Math.ceil(dist / 2));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (isWallPoint({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })) return true;
+    }
+    return false;
+  }
+
   function loadNewMaze() {
     showAnswer = false;
     solvedThisMaze = false;
     touchedStart = false;
+    strokeConnected = false;
+    validTip = null;
     maze = makeMazeForLevel(lv);
+    rebuildWallMask();
     strokes = [];
     currentStroke = null;
     answerBtn.classList.remove("active");
@@ -1761,8 +1814,7 @@
 
   function checkProgress(pt) {
     if (!maze) return;
-    if (Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= maze.hitR) touchedStart = true;
-    if (!solvedThisMaze && touchedStart && !showAnswer && Math.hypot(pt.x - maze.goalPt.x, pt.y - maze.goalPt.y) <= maze.hitR) {
+    if (strokeConnected && !solvedThisMaze && touchedStart && !showAnswer && Math.hypot(pt.x - maze.goalPt.x, pt.y - maze.goalPt.y) <= maze.hitR) {
       finishMaze();
     }
   }
@@ -1809,7 +1861,25 @@
     canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
     const pt = toCanvasCoords(e.clientX, e.clientY);
-    currentStroke = { color: penColor, width: maze.basePen * widthScale, points: [pt] };
+    if (!showAnswer && isWallPoint(pt)) {
+      activePointerId = null;
+      currentStroke = null;
+      timerHintEl.textContent = "벽이 아닌 길 안에서 시작해 주세요!";
+      return;
+    }
+    const nearStart = Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= maze.hitR;
+    const nearTip = validTip && Math.hypot(pt.x - validTip.x, pt.y - validTip.y) <= Math.max(36, maze.hitR * 0.9);
+    if (nearStart) {
+      touchedStart = true;
+      strokeConnected = true;
+      validTip = pt;
+    } else if (nearTip) {
+      strokeConnected = true;
+      validTip = pt;
+    } else {
+      strokeConnected = false;
+    }
+    currentStroke = { color: penColor, width: maze.basePen * widthScale, points: [pt], connected: strokeConnected };
     strokes.push(currentStroke);
     undoBtn.disabled = false;
     checkProgress(pt);
@@ -1822,7 +1892,22 @@
     const pt = toCanvasCoords(e.clientX, e.clientY);
     const last = currentStroke.points[currentStroke.points.length - 1];
     if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 2.5) {
+      if (!showAnswer && segmentHitsWall(last, pt)) {
+        activePointerId = null;
+        currentStroke = null;
+        timerHintEl.textContent = "벽에 막혔어요! 길 안쪽으로 이어서 그려 주세요";
+        draw();
+        return;
+      }
       currentStroke.points.push(pt);
+      if (strokeConnected) {
+        validTip = pt;
+      } else if (Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= maze.hitR) {
+        touchedStart = true;
+        strokeConnected = true;
+        currentStroke.connected = true;
+        validTip = pt;
+      }
       checkProgress(pt);
       draw();
     }
@@ -1830,7 +1915,7 @@
 
   function onPointerUp(e) {
     if (e.pointerId !== activePointerId) return;
-    activePointerId = null; currentStroke = null;
+    activePointerId = null; currentStroke = null; strokeConnected = false;
   }
 
   canvas.addEventListener("pointerdown", onPointerDown);
@@ -1847,11 +1932,23 @@
   });
 
   undoBtn.addEventListener("click", () => {
-    if (strokes.length > 0) { strokes.pop(); undoBtn.disabled = strokes.length === 0; draw(); }
+    if (strokes.length > 0) {
+      strokes.pop();
+      undoBtn.disabled = strokes.length === 0;
+      const lastConnected = [...strokes].reverse().find(s => s.connected && s.points.length);
+      if (lastConnected) {
+        validTip = lastConnected.points[lastConnected.points.length - 1];
+        touchedStart = true;
+      } else {
+        validTip = null;
+        touchedStart = false;
+      }
+      draw();
+    }
   });
 
   clearBtn.addEventListener("click", () => {
-    strokes = []; currentStroke = null; touchedStart = false; solvedThisMaze = false;
+    strokes = []; currentStroke = null; touchedStart = false; strokeConnected = false; validTip = null; solvedThisMaze = false;
     undoBtn.disabled = true; celebrationEl.classList.remove("show"); resetTimer(); draw();
   });
 
