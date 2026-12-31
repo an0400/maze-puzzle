@@ -2065,13 +2065,44 @@ if ("serviceWorker" in navigator) {
 }
 (function() {
   const link = document.getElementById("installUrlLink");
-  if (!link) return;
-  const ua = navigator.userAgent || "";
-  const isAndroid = /Android/i.test(ua);
-  const isChrome = /Chrome/i.test(ua) && !/SamsungBrowser|EdgA|OPR|Whale|KAKAOTALK|NAVER|wv/i.test(ua);
-  if (isAndroid && !isChrome) {
-    link.href = "intent://an0400.github.io/maze-puzzle/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fan0400.github.io%2Fmaze-puzzle%2F;end";
+  if (link) {
+    const ua = navigator.userAgent || "";
+    const isAndroid = /Android/i.test(ua);
+    const isChrome = /Chrome/i.test(ua) && !/SamsungBrowser|EdgA|OPR|Whale|KAKAOTALK|NAVER|wv/i.test(ua);
+    if (isAndroid && !isChrome) {
+      link.href = "intent://an0400.github.io/maze-puzzle/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fan0400.github.io%2Fmaze-puzzle%2F;end";
+    }
   }
+
+  const APP_VERSION = "20261231-1025";
+  let checkingUpdate = false;
+  async function checkForUpdate() {
+    if (checkingUpdate) return;
+    checkingUpdate = true;
+    try {
+      const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.version && data.version !== APP_VERSION) {
+        const hint = document.getElementById("timerHint");
+        if (hint) hint.textContent = "새 버전이 있어 자동으로 새로고침합니다…";
+        setTimeout(() => {
+          const u = new URL(location.href);
+          u.searchParams.set("v", data.version);
+          location.replace(u.toString());
+        }, 250);
+      }
+    } catch {} finally {
+      checkingUpdate = false;
+    }
+  }
+
+  // Check on New Maze button and level button clicks
+  const newBtn = document.getElementById("newBtn");
+  if (newBtn) newBtn.addEventListener("click", checkForUpdate);
+  document.querySelectorAll(".level-btn").forEach(btn => {
+    btn.addEventListener("click", checkForUpdate);
+  });
 })();
 </script>
 </body>
