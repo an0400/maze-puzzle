@@ -971,9 +971,6 @@
   let showAnswer = false;
   let solvedThisMaze = false;
   let touchedStart = false;
-  let wallCrossCount = 0;
-  let totalDrawnLen = 0;
-  let lastCrossPt = null;
   let activePointerId = null;
 
   let startTimeMs = null;
@@ -1115,9 +1112,9 @@
       guide: "위쪽 ↓ 에서 출발해 아래쪽 ↓ 로 나가세요",
       wallWidth: wallW,
       basePen: Math.max(4.5, Math.min(14, cell * 0.24)),
-      startPt: { x: sx, y: sy + cell * 0.5 },
-      goalPt: { x: gx, y: gy - cell * 0.5 },
-      hitR: Math.max(42, cell * 1.4),
+      startPt: { x: sx, y: sy },
+      goalPt: { x: gx, y: gy },
+      hitR: Math.max(24, cell * 0.52),
       drawWalls() {
         drawArrow(sx, sy - 44, sx, sy - 10, 14);
         drawArrow(gx, gy + 10, gx, gy + 44, 14);
@@ -1209,9 +1206,9 @@
       guide: "위쪽 ↓ 에서 출발해 아래쪽 ↓ 로 나가세요",
       wallWidth: wallW,
       basePen: Math.max(4, Math.min(13, hw * 0.36)),
-      startPt: ctr(0, sc),
-      goalPt: ctr(rows - 1, gc),
-      hitR: Math.max(42, hw * 2.4),
+      startPt: { x: sx, y: oy },
+      goalPt: { x: gx, y: oy + rows * th },
+      hitR: Math.max(24, hw * 0.95),
       drawWalls() {
         drawArrow(sx, oy - 44, sx, oy - 10, 14);
         drawArrow(gx, oy + rows * th + 10, gx, oy + rows * th + 44, 14);
@@ -1317,9 +1314,9 @@
       guide: "왼쪽 → 에서 출발해 오른쪽 → 로 나가세요",
       wallWidth: wallW,
       basePen: Math.max(4, Math.min(13, hw * 0.36)),
-      startPt: ctr(startIdx),
-      goalPt: ctr(goalIdx),
-      hitR: Math.max(42, hw * 2.4),
+      startPt: sMid,
+      goalPt: gMid,
+      hitR: Math.max(24, hw * 0.95),
       drawWalls() {
         drawArrow(sMid.x - 44, sMid.y, sMid.x - 10, sMid.y, 14);
         drawArrow(gMid.x + 10, gMid.y, gMid.x + 44, gMid.y, 14);
@@ -1432,9 +1429,9 @@
       guide: "위쪽 화살표에서 출발해 아래쪽 화살표로 나가세요",
       wallWidth: wallW,
       basePen: Math.max(4, Math.min(13, s * 0.48)),
-      startPt: sc,
-      goalPt: gc,
-      hitR: Math.max(42, s * 1.9),
+      startPt: sMid,
+      goalPt: gMid,
+      hitR: Math.max(24, s * 0.85),
       drawWalls() {
         drawArrow(sMid.x + sNx * 40, sMid.y + sNy * 40, sMid.x + sNx * 7, sMid.y + sNy * 7, 13);
         drawArrow(gMid.x + gNx * 7, gMid.y + gNy * 7, gMid.x + gNx * 40, gMid.y + gNy * 40, 13);
@@ -1544,9 +1541,10 @@
       guide: "위쪽 ↓ 에서 출발해 가운데 원 안으로 들어가세요",
       wallWidth: wallW,
       basePen: Math.max(4, Math.min(13, dr * 0.30)),
-      startPt: cellCenter(startIdx),
+      startPt: { x: sxIn, y: syIn },
       goalPt: { x: cx, y: cy },
-      hitR: Math.max(44, dr * 1.4),
+      hitR: Math.max(26, dr * 0.72),
+      exitR: Math.max(22, dr * 0.65),
       drawWalls() {
         drawArrow(sxOut, syOut, sxIn, syIn, 13);
         drawArrow(cx - 5, cy + 12, cx + 4, cy - 10, 10);
@@ -1763,45 +1761,62 @@
     wallMaskData = maskCtx.getImageData(0, 0, MASK_PX, MASK_PX).data;
   }
 
-  function isWallPoint(pt) {
+  function isWallPointXY(x, y) {
     if (!wallMaskData) return false;
-    const mx = Math.round((pt.x / CANVAS_PX) * (MASK_PX - 1));
-    const my = Math.round((pt.y / CANVAS_PX) * (MASK_PX - 1));
+    const mx = Math.round((x / CANVAS_PX) * (MASK_PX - 1));
+    const my = Math.round((y / CANVAS_PX) * (MASK_PX - 1));
     if (mx < 0 || mx >= MASK_PX || my < 0 || my >= MASK_PX) return false;
     const idx = (my * MASK_PX + mx) * 4;
     return wallMaskData[idx] < 120;
   }
 
-  function checkWallCrossOnSegment(a, b) {
-    if (!wallMaskData) return;
-    const dist = Math.hypot(b.x - a.x, b.y - a.y);
-    const steps = Math.max(1, Math.ceil(dist / 2));
-    let inWall = isWallPoint(a);
-    let enteredWall = false;
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
-      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-      const w = isWallPoint(p);
-      if (w && !inWall) {
-        enteredWall = true;
-      } else if (!w && inWall && enteredWall) {
-        if (!lastCrossPt || Math.hypot(p.x - lastCrossPt.x, p.y - lastCrossPt.y) > 22) {
-          wallCrossCount += 1;
-          lastCrossPt = p;
-        }
-        enteredWall = false;
+  function snapToOpenPoint(pt) {
+    if (!isWallPointXY(pt.x, pt.y)) return pt;
+    for (let r = 2; r <= 14; r += 2) {
+      for (let a = 0; a < 12; a++) {
+        const ang = (a / 12) * Math.PI * 2;
+        const nx = pt.x + Math.cos(ang) * r;
+        const ny = pt.y + Math.sin(ang) * r;
+        if (!isWallPointXY(nx, ny)) return { x: nx, y: ny };
       }
-      inWall = w;
     }
+    return null;
+  }
+
+  function moveAlongMaze(from, to) {
+    if (!wallMaskData || showAnswer) return to;
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    if (dist < 0.1) return from;
+    const steps = Math.max(1, Math.ceil(dist / 2));
+    let curX = from.x, curY = from.y;
+    const dx = (to.x - from.x) / steps;
+    const dy = (to.y - from.y) / steps;
+
+    for (let i = 0; i < steps; i++) {
+      const nx = curX + dx;
+      const ny = curY + dy;
+      if (!isWallPointXY(nx, ny)) {
+        curX = nx;
+        curY = ny;
+      } else {
+        const canX = Math.abs(dx) > 0.01 && !isWallPointXY(nx, curY);
+        const canY = Math.abs(dy) > 0.01 && !isWallPointXY(curX, ny);
+        if (canX) {
+          curX = nx;
+        } else if (canY) {
+          curY = ny;
+        } else {
+          break;
+        }
+      }
+    }
+    return { x: curX, y: curY };
   }
 
   function loadNewMaze() {
     showAnswer = false;
     solvedThisMaze = false;
     touchedStart = false;
-    wallCrossCount = 0;
-    totalDrawnLen = 0;
-    lastCrossPt = null;
     maze = makeMazeForLevel(lv);
     rebuildWallMask();
     strokes = [];
@@ -1829,19 +1844,12 @@
 
   function checkProgress(pt) {
     if (!maze) return;
-    if (Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= maze.hitR) {
+    const entryR = maze.hitR;
+    const exitR = maze.exitR || maze.hitR;
+    if (Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= entryR) {
       touchedStart = true;
     }
-    if (!solvedThisMaze && touchedStart && !showAnswer && Math.hypot(pt.x - maze.goalPt.x, pt.y - maze.goalPt.y) <= maze.hitR) {
-      const minDist = Math.hypot(maze.goalPt.x - maze.startPt.x, maze.goalPt.y - maze.startPt.y) * 0.65;
-      if (totalDrawnLen < minDist) {
-        timerHintEl.textContent = "출발점에서 도착점까지 선을 이어 그려 주세요!";
-        return;
-      }
-      if (wallCrossCount >= 2) {
-        timerHintEl.textContent = "벽을 " + wallCrossCount + "번 지나갔어요! '다 지우기' 후 길 안쪽으로 그려 주세요";
-        return;
-      }
+    if (!solvedThisMaze && touchedStart && !showAnswer && Math.hypot(pt.x - maze.goalPt.x, pt.y - maze.goalPt.y) <= exitR) {
       finishMaze();
     }
   }
@@ -1887,7 +1895,13 @@
     activePointerId = e.pointerId;
     canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
-    const pt = toCanvasCoords(e.clientX, e.clientY);
+    const rawPt = toCanvasCoords(e.clientX, e.clientY);
+    const pt = showAnswer ? rawPt : snapToOpenPoint(rawPt);
+    if (!pt) {
+      activePointerId = null;
+      currentStroke = null;
+      return;
+    }
     currentStroke = { color: penColor, width: maze.basePen * widthScale, points: [pt] };
     strokes.push(currentStroke);
     undoBtn.disabled = false;
@@ -1898,14 +1912,12 @@
   function onPointerMove(e) {
     if (e.pointerId !== activePointerId || !currentStroke) return;
     e.preventDefault();
-    const pt = toCanvasCoords(e.clientX, e.clientY);
+    const targetPt = toCanvasCoords(e.clientX, e.clientY);
     const last = currentStroke.points[currentStroke.points.length - 1];
-    const d = Math.hypot(pt.x - last.x, pt.y - last.y);
-    if (d >= 2.5) {
-      totalDrawnLen += d;
-      if (!showAnswer) checkWallCrossOnSegment(last, pt);
-      currentStroke.points.push(pt);
-      checkProgress(pt);
+    const nextPt = moveAlongMaze(last, targetPt);
+    if (Math.hypot(nextPt.x - last.x, nextPt.y - last.y) >= 2.0) {
+      currentStroke.points.push(nextPt);
+      checkProgress(nextPt);
       draw();
     }
   }
@@ -1928,22 +1940,16 @@
     });
   });
 
-  function recomputeStrokeStats() {
-    wallCrossCount = 0;
-    totalDrawnLen = 0;
-    lastCrossPt = null;
+  function recomputeTouchedStart() {
     touchedStart = false;
     if (!maze) return;
+    const entryR = maze.hitR;
     for (const s of strokes) {
-      if (!s.points.length) continue;
-      if (Math.hypot(s.points[0].x - maze.startPt.x, s.points[0].y - maze.startPt.y) <= maze.hitR) {
-        touchedStart = true;
-      }
-      for (let i = 1; i < s.points.length; i++) {
-        const a = s.points[i - 1], b = s.points[i];
-        totalDrawnLen += Math.hypot(b.x - a.x, b.y - a.y);
-        if (Math.hypot(b.x - maze.startPt.x, b.y - maze.startPt.y) <= maze.hitR) touchedStart = true;
-        checkWallCrossOnSegment(a, b);
+      for (const p of s.points) {
+        if (Math.hypot(p.x - maze.startPt.x, p.y - maze.startPt.y) <= entryR) {
+          touchedStart = true;
+          return;
+        }
       }
     }
   }
@@ -1952,13 +1958,13 @@
     if (strokes.length > 0) {
       strokes.pop();
       undoBtn.disabled = strokes.length === 0;
-      recomputeStrokeStats();
+      recomputeTouchedStart();
       draw();
     }
   });
 
   clearBtn.addEventListener("click", () => {
-    strokes = []; currentStroke = null; touchedStart = false; wallCrossCount = 0; totalDrawnLen = 0; lastCrossPt = null; solvedThisMaze = false;
+    strokes = []; currentStroke = null; touchedStart = false; solvedThisMaze = false;
     undoBtn.disabled = true; celebrationEl.classList.remove("show"); resetTimer(); draw();
   });
 
