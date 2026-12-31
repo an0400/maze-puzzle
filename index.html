@@ -971,8 +971,9 @@
   let showAnswer = false;
   let solvedThisMaze = false;
   let touchedStart = false;
-  let strokeConnected = false;
-  let validTip = null;
+  let wallCrossCount = 0;
+  let totalDrawnLen = 0;
+  let lastCrossPt = null;
   let activePointerId = null;
 
   let startTimeMs = null;
@@ -1771,22 +1772,36 @@
     return wallMaskData[idx] < 120;
   }
 
-  function segmentHitsWall(a, b) {
+  function checkWallCrossOnSegment(a, b) {
+    if (!wallMaskData) return;
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
     const steps = Math.max(1, Math.ceil(dist / 2));
+    let inWall = isWallPoint(a);
+    let enteredWall = false;
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
-      if (isWallPoint({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })) return true;
+      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      const w = isWallPoint(p);
+      if (w && !inWall) {
+        enteredWall = true;
+      } else if (!w && inWall && enteredWall) {
+        if (!lastCrossPt || Math.hypot(p.x - lastCrossPt.x, p.y - lastCrossPt.y) > 22) {
+          wallCrossCount += 1;
+          lastCrossPt = p;
+        }
+        enteredWall = false;
+      }
+      inWall = w;
     }
-    return false;
   }
 
   function loadNewMaze() {
     showAnswer = false;
     solvedThisMaze = false;
     touchedStart = false;
-    strokeConnected = false;
-    validTip = null;
+    wallCrossCount = 0;
+    totalDrawnLen = 0;
+    lastCrossPt = null;
     maze = makeMazeForLevel(lv);
     rebuildWallMask();
     strokes = [];
@@ -1814,7 +1829,19 @@
 
   function checkProgress(pt) {
     if (!maze) return;
-    if (strokeConnected && !solvedThisMaze && touchedStart && !showAnswer && Math.hypot(pt.x - maze.goalPt.x, pt.y - maze.goalPt.y) <= maze.hitR) {
+    if (Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= maze.hitR) {
+      touchedStart = true;
+    }
+    if (!solvedThisMaze && touchedStart && !showAnswer && Math.hypot(pt.x - maze.goalPt.x, pt.y - maze.goalPt.y) <= maze.hitR) {
+      const minDist = Math.hypot(maze.goalPt.x - maze.startPt.x, maze.goalPt.y - maze.startPt.y) * 0.65;
+      if (totalDrawnLen < minDist) {
+        timerHintEl.textContent = "출발점에서 도착점까지 선을 이어 그려 주세요!";
+        return;
+      }
+      if (wallCrossCount >= 2) {
+        timerHintEl.textContent = "벽을 " + wallCrossCount + "번 지나갔어요! '다 지우기' 후 길 안쪽으로 그려 주세요";
+        return;
+      }
       finishMaze();
     }
   }
@@ -1861,25 +1888,7 @@
     canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
     const pt = toCanvasCoords(e.clientX, e.clientY);
-    if (!showAnswer && isWallPoint(pt)) {
-      activePointerId = null;
-      currentStroke = null;
-      timerHintEl.textContent = "벽이 아닌 길 안에서 시작해 주세요!";
-      return;
-    }
-    const nearStart = Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= maze.hitR;
-    const nearTip = validTip && Math.hypot(pt.x - validTip.x, pt.y - validTip.y) <= Math.max(36, maze.hitR * 0.9);
-    if (nearStart) {
-      touchedStart = true;
-      strokeConnected = true;
-      validTip = pt;
-    } else if (nearTip) {
-      strokeConnected = true;
-      validTip = pt;
-    } else {
-      strokeConnected = false;
-    }
-    currentStroke = { color: penColor, width: maze.basePen * widthScale, points: [pt], connected: strokeConnected };
+    currentStroke = { color: penColor, width: maze.basePen * widthScale, points: [pt] };
     strokes.push(currentStroke);
     undoBtn.disabled = false;
     checkProgress(pt);
@@ -1891,23 +1900,11 @@
     e.preventDefault();
     const pt = toCanvasCoords(e.clientX, e.clientY);
     const last = currentStroke.points[currentStroke.points.length - 1];
-    if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 2.5) {
-      if (!showAnswer && segmentHitsWall(last, pt)) {
-        activePointerId = null;
-        currentStroke = null;
-        timerHintEl.textContent = "벽에 막혔어요! 길 안쪽으로 이어서 그려 주세요";
-        draw();
-        return;
-      }
+    const d = Math.hypot(pt.x - last.x, pt.y - last.y);
+    if (d >= 2.5) {
+      totalDrawnLen += d;
+      if (!showAnswer) checkWallCrossOnSegment(last, pt);
       currentStroke.points.push(pt);
-      if (strokeConnected) {
-        validTip = pt;
-      } else if (Math.hypot(pt.x - maze.startPt.x, pt.y - maze.startPt.y) <= maze.hitR) {
-        touchedStart = true;
-        strokeConnected = true;
-        currentStroke.connected = true;
-        validTip = pt;
-      }
       checkProgress(pt);
       draw();
     }
@@ -1915,7 +1912,7 @@
 
   function onPointerUp(e) {
     if (e.pointerId !== activePointerId) return;
-    activePointerId = null; currentStroke = null; strokeConnected = false;
+    activePointerId = null; currentStroke = null;
   }
 
   canvas.addEventListener("pointerdown", onPointerDown);
@@ -1931,24 +1928,37 @@
     });
   });
 
+  function recomputeStrokeStats() {
+    wallCrossCount = 0;
+    totalDrawnLen = 0;
+    lastCrossPt = null;
+    touchedStart = false;
+    if (!maze) return;
+    for (const s of strokes) {
+      if (!s.points.length) continue;
+      if (Math.hypot(s.points[0].x - maze.startPt.x, s.points[0].y - maze.startPt.y) <= maze.hitR) {
+        touchedStart = true;
+      }
+      for (let i = 1; i < s.points.length; i++) {
+        const a = s.points[i - 1], b = s.points[i];
+        totalDrawnLen += Math.hypot(b.x - a.x, b.y - a.y);
+        if (Math.hypot(b.x - maze.startPt.x, b.y - maze.startPt.y) <= maze.hitR) touchedStart = true;
+        checkWallCrossOnSegment(a, b);
+      }
+    }
+  }
+
   undoBtn.addEventListener("click", () => {
     if (strokes.length > 0) {
       strokes.pop();
       undoBtn.disabled = strokes.length === 0;
-      const lastConnected = [...strokes].reverse().find(s => s.connected && s.points.length);
-      if (lastConnected) {
-        validTip = lastConnected.points[lastConnected.points.length - 1];
-        touchedStart = true;
-      } else {
-        validTip = null;
-        touchedStart = false;
-      }
+      recomputeStrokeStats();
       draw();
     }
   });
 
   clearBtn.addEventListener("click", () => {
-    strokes = []; currentStroke = null; touchedStart = false; strokeConnected = false; validTip = null; solvedThisMaze = false;
+    strokes = []; currentStroke = null; touchedStart = false; wallCrossCount = 0; totalDrawnLen = 0; lastCrossPt = null; solvedThisMaze = false;
     undoBtn.disabled = true; celebrationEl.classList.remove("show"); resetTimer(); draw();
   });
 
